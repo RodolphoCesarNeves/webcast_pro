@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_chrome_cast/discovery.dart';
 import 'package:flutter_chrome_cast/entities.dart';
-import 'package:flutter_chrome_cast/session.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
 
 class GoogleCastPickerScreen extends StatefulWidget {
