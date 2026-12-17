@@ -91,4 +91,36 @@ void main() {
       );
     });
   });
+
+  group('UPnP device description identification', () {
+    test('extracts manufacturer and model from XML description', () {
+      final details = SsdpDiscovery.parseDeviceDescription('''
+        <root><device>
+          <manufacturer>Philips</manufacturer>
+          <modelName>55PUS8008</modelName>
+          <modelDescription>Smart TV</modelDescription>
+          <friendlyName>Living Room TV</friendlyName>
+          <deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType>
+        </device></root>
+      ''');
+      expect(details['manufacturer'], 'Philips');
+      expect(details['model'], '55PUS8008');
+      expect(SsdpDiscovery.friendlyNameFromDescription(details), 'Philips Smart TV');
+    });
+
+    test('recognizes Philco by manufacturer in the UPnP description', () {
+      expect(
+        SsdpDiscovery.friendlyNameFromDescription({'manufacturer': 'Philco'}),
+        'Philco Smart TV',
+      );
+    });
+
+    test('does not classify generic renderer as a supported TV', () {
+      expect(
+        SsdpDiscovery.friendlyNameFromDescription({'manufacturer': 'Generic OEM'}),
+        isNull,
+      );
+    });
+  });
+
 }
