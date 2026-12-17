@@ -1,0 +1,48 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:webcast_pro/services/drivers/dlna_adapter.dart';
+
+void main() {
+  group('DLNA AVTransport description parsing', () {
+    const xml = '''
+      <root><device>
+        <serviceList>
+          <service>
+            <serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType>
+            <controlURL>/ctl/ContentDir</controlURL>
+          </service>
+          <service>
+            <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
+            <controlURL>/upnp/control/AVTransport</controlURL>
+          </service>
+        </serviceList>
+      </device></root>
+    ''';
+
+    test('resolves AVTransport control URL against device description', () {
+      final url = DlnaAdapter.resolveAvTransportControlUrl(
+        Uri.parse('http://192.168.1.20:1400/xml/device.xml'),
+        xml,
+      );
+      expect(url.toString(), 'http://192.168.1.20:1400/upnp/control/AVTransport');
+    });
+
+    test('returns null when AVTransport is not advertised', () {
+      expect(
+        DlnaAdapter.resolveAvTransportControlUrl(
+          Uri.parse('http://192.168.1.20/device.xml'),
+          '<root><serviceType>urn:example:other:1</serviceType></root>',
+        ),
+        isNull,
+      );
+    });
+
+    test('supports absolute control URLs', () {
+      final url = DlnaAdapter.resolveAvTransportControlUrl(
+        Uri.parse('http://192.168.1.20/device.xml'),
+        '<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>'
+        '<controlURL>http://192.168.1.21:8000/av</controlURL></service>',
+      );
+      expect(url.toString(), 'http://192.168.1.21:8000/av');
+    });
+  });
+}
