@@ -102,8 +102,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     final uri = Uri.tryParse(value);
     if (uri == null || uri.host.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Endereço inválido.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Endereço inválido.')),
+        );
+      }
       return;
     }
     await _web.loadRequest(uri);
