@@ -52,7 +52,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (response.statusCode != 200) throw Exception('Servidor respondeu HTTP ${response.statusCode}.');
       String? title;
       var added = 0;
-      for (final raw in response.body.replaceAll('\\r', '').split('\\n')) {
+      for (final raw in response.body.replaceAll(String.fromCharCode(13), '').split(String.fromCharCode(10))) {
         final line = raw.trim();
         if (line.startsWith('#EXTINF:')) {
           final comma = line.lastIndexOf(',');
