@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../data/app_database.dart';
 import '../../domain/media_item.dart';
 import '../../services/media_sniffer.dart';
+import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../media/media_list_screen.dart';
 import 'library_screen.dart';
@@ -19,7 +20,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final _address = TextEditingController(text: 'https://www.google.com');
   final _sniffer = MediaSniffer();
   final List<MediaItem> _media = [];
-  final List<String> _tabs = ['https://www.google.com'];
   bool _desktop = false;
   bool _loading = true;
   bool _canGoBack = false;
@@ -27,18 +27,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _popupBlocking = true;
   String? _webError;
 
-  static const _popupHosts = <String>[
-    'doubleclick.net',
-    'googlesyndication.com',
-    'googleadservices.com',
-    'popads.net',
-    'popcash.net',
-    'propellerads.com',
-    'exoclick.com',
-    ' adsterra.com',
-    'onclicka.com',
-    'trafficjunky.com',
-  ];
 
   @override
   void initState() {
@@ -71,20 +59,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
         },
         onNavigationRequest: (request) {
           _capture(request.url);
-          if (_popupBlocking && _isBlockedAdUrl(request.url)) {
+          if (_popupBlocking && BrowserNavigationPolicy.isBlockedAdUrl(request.url)) {
             return NavigationDecision.prevent;
           }
           return NavigationDecision.navigate;
         },
       ))
-      ..loadRequest(Uri.parse(_tabs.first));
+      ..loadRequest(Uri.parse('https://www.google.com'));
   }
 
-  bool _isBlockedAdUrl(String raw) {
-    final host = Uri.tryParse(raw)?.host.toLowerCase() ?? '';
-    return _popupHosts.any((domain) =>
-        host == domain.trim() || host.endsWith('.${domain.trim()}'));
-  }
 
   void _capture(String url) {
     final item = _sniffer.parse(url, pageUrl: _address.text);
@@ -180,17 +163,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   Future<void> _go() async {
-    var value = _address.text.trim();
-    if (value.isEmpty) return;
-    final hasScheme = RegExp(r'^https?://', caseSensitive: false).hasMatch(value);
-    if (!hasScheme) {
-      value = value.contains(' ') ? 'https://www.google.com/search?q=${Uri.encodeQueryComponent(value)}' : 'https://$value';
-    }
-    final uri = Uri.tryParse(value);
-    if (uri == null || uri.host.isEmpty) {
+    final uri = BrowserNavigationPolicy.normalizeAddress(_address.text);
+    if (uri == null) {
       _showMessage('Endereço ou pesquisa inválida.');
       return;
     }
+    _address.text = uri.toString();
     FocusScope.of(context).unfocus();
     setState(() { _loading = true; _webError = null; });
     try {
@@ -229,11 +207,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
     )));
   }
 
-  void _newTab() {
-    setState(() => _tabs.add('https://www.google.com'));
-    _address.text = _tabs.last;
-    _go();
-  }
 
   Future<void> _togglePopupBlocker() async {
     setState(() => _popupBlocking = !_popupBlocking);
@@ -322,17 +295,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(44),
         child: Row(children: [
-          IconButton(tooltip: 'Voltar', onPressed: _canGoBack ? () async { await _web.goBack(); await _refreshNavigationState(); } : null, icon: const Icon(Icons.arrow_back)),
-          IconButton(tooltip: 'Avançar', onPressed: _canGoForward ? () async { await _web.goForward(); await _refreshNavigationState(); } : null, icon: const Icon(Icons.arrow_forward)),
-          IconButton(tooltip: 'Página inicial', onPressed: _home, icon: const Icon(Icons.home_outlined)),
-          IconButton(tooltip: 'Recarregar', onPressed: _retry, icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: 'Voltar', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 40, height: 40), padding: EdgeInsets.zero, onPressed: _canGoBack ? () async { await _web.goBack(); await _refreshNavigationState(); } : null, icon: const Icon(Icons.arrow_back)),
+          IconButton(tooltip: 'Avançar', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 40, height: 40), padding: EdgeInsets.zero, onPressed: _canGoForward ? () async { await _web.goForward(); await _refreshNavigationState(); } : null, icon: const Icon(Icons.arrow_forward)),
+          IconButton(tooltip: 'Página inicial', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 40, height: 40), padding: EdgeInsets.zero, onPressed: _home, icon: const Icon(Icons.home_outlined)),
+          IconButton(tooltip: 'Recarregar', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 40, height: 40), padding: EdgeInsets.zero, onPressed: _retry, icon: const Icon(Icons.refresh)),
           IconButton(
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            padding: EdgeInsets.zero,
             tooltip: 'Vídeos detectados',
             icon: Icon(Icons.play_circle_fill, color: _media.isEmpty ? Colors.white38 : const Color(0xFFFFC928)),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media))),
           ),
-          IconButton(tooltip: 'Nova aba', icon: const Icon(Icons.tab), onPressed: _newTab),
-          IconButton(tooltip: 'Dispositivos', icon: const Icon(Icons.cast), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()))),
+          IconButton(tooltip: 'Dispositivos', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 40, height: 40), padding: EdgeInsets.zero, icon: const Icon(Icons.cast), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()))),
           const Spacer(),
           Padding(padding: const EdgeInsets.only(right: 8), child: Icon(
             _popupBlocking ? Icons.shield : Icons.shield_outlined,
