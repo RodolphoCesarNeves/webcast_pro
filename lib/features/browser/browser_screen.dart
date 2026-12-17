@@ -25,6 +25,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _canGoBack = false;
   bool _canGoForward = false;
   bool _popupBlocking = true;
+  bool _protectedMediaDetected = false;
   String? _webError;
 
 
@@ -53,7 +54,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (error.isForMainFrame != false && mounted) {
             setState(() {
               _loading = false;
-              _webError = '${error.description} (código ${error.errorCode})';
+              _webError = error.errorCode == -2
+                  ? 'Falha de DNS: o endereço não foi encontrado. Verifique a conexão Wi-Fi ou os dados móveis e tente novamente.'
+                  : '${error.description} (código ${error.errorCode})';
             });
           }
         },
@@ -70,6 +73,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
 
   void _capture(String url) {
+    if (url.startsWith('WEBCAST_PROTECTED_MEDIA:')) {
+      if (mounted && !_protectedMediaDetected) setState(() => _protectedMediaDetected = true);
+      return;
+    }
     final item = _sniffer.parse(url, pageUrl: _address.text);
     if (item != null && mounted && !_media.any((m) => m.url == item.url)) {
       setState(() => _media.add(item));
@@ -130,6 +137,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
           });
         }
         scan(document);
+        function detectProtectedPlayers() {
+          var videos = document.querySelectorAll('video');
+          videos.forEach(function(video) {
+            var source = video.currentSrc || video.src || '';
+            if (source.indexOf('blob:') === 0 || (!source && video.readyState > 0)) {
+              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:' + document.title + '|' + location.href); } catch(e) {}
+            }
+          });
+          document.querySelectorAll('iframe').forEach(function(frame) {
+            if (frame.src && /youtube\\.com|youtu\\.be/i.test(frame.src)) {
+              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:YouTube|' + frame.src); } catch(e) {}
+            }
+          });
+        }
+        detectProtectedPlayers();
         new MutationObserver(function(records) {
           records.forEach(function(record) {
             record.addedNodes.forEach(function(node) {
@@ -141,6 +163,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               }
             });
           });
+          detectProtectedPlayers();
         }).observe(document.documentElement, {childList:true, subtree:true});
         ['play','loadedmetadata','canplay'].forEach(function(name) {
           document.addEventListener(name, function(e) {
@@ -305,7 +328,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             padding: EdgeInsets.zero,
             tooltip: 'Vídeos detectados',
             icon: Icon(Icons.play_circle_fill, color: _media.isEmpty ? Colors.white38 : const Color(0xFFFFC928)),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media))),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media, protectedMediaDetected: _protectedMediaDetected))),
           ),
           IconButton(tooltip: 'Dispositivos', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 40, height: 40), padding: EdgeInsets.zero, icon: const Icon(Icons.cast), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()))),
           const Spacer(),
