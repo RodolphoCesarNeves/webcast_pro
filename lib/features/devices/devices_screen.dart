@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../domain/cast_device.dart';
 import '../../services/cast_manager.dart';
 import '../../services/ssdp_discovery.dart';
