@@ -5,7 +5,7 @@ Navegador Android Flutter para detectar mídias web e preparar transmissão a di
 ## Estado atual
 MVP em evolução. Inclui WebView com tratamento de falha de carregamento, ponte JavaScript para elementos HTML `video`/`source`, classificação de URLs MP4/WebM/HLS/DASH, player Android via `video_player`, persistência SQLite de favoritos/histórico/mídia recente/lista, importação de playlists M3U por URL, descoberta SSDP/DIAL, base Roku ECP e proxy HTTP básico. O menu lateral abre telas para todas as seções; downloads e navegador de arquivos ainda aguardam implementação completa.
 
-Não declarar como concluídos: Google Cast SDK, DLNA SOAP AVTransport, compatibilidade universal LG/Samsung/Philips, proxy HLS/DASH com reescrita de segmentos, downloads em foreground, IPTV ou espelhamento de tela. Isso exige implementações específicas e testes reais por modelo/firmware.
+A camada de drivers agora inclui integração do Google Cast Sender SDK, DLNA UPnP AVTransport, LG webOS SSAP (pareamento/controle) e Roku ECP legado. Isso não significa compatibilidade universal: cada modelo/firmware precisa anunciar o serviço correspondente e ser validado em hardware.
 
 ## Arquitetura
 
@@ -32,7 +32,7 @@ flowchart TD
 5. Busque dispositivos SSDP na mesma rede.
 6. A transmissão só estará disponível quando houver um driver implementado para o protocolo do dispositivo.
 
-## Protocolos e limitações
+## Matriz de compatibilidade e limitações
 - Chromecast/Google TV: requer SDK sender oficial e receiver compatível; DIAL não substitui Cast.
 - LG webOS: SSDP/DIAL e DLNA conforme modelo; WebSocket webOS requer pairing/autorização.
 - Samsung: DLNA/UPnP é a opção mais interoperável; SmartView não é API universal.
@@ -42,7 +42,7 @@ flowchart TD
 - WebView não expõe universalmente tráfego MSE/blob/DRM. Cobertura extra requer interceptação nativa e testes.
 
 ## Android
-O Manifest versionado declara INTERNET, estado de rede/Wi-Fi e CHANGE_WIFI_MULTICAST_STATE; o ícone da aplicação usa um desenho vetorial de televisão. A descoberta multicast pode exigir aquisição de MulticastLock em alguns aparelhos/roteadores; isso precisa ser validado em hardware real. Permissões sensíveis precisam também de solicitação em runtime. `usesCleartextTraffic=true` permite HTTP local/remoto, com risco adicional; prefira HTTPS.
+O Manifest declara INTERNET, estado de rede/Wi-Fi, CHANGE_WIFI_MULTICAST_STATE e a configuração do Google Cast Sender SDK; o ícone da aplicação usa um desenho vetorial de televisão. A descoberta multicast pode exigir aquisição de MulticastLock em alguns aparelhos/roteadores; isso precisa ser validado em hardware real. Permissões sensíveis precisam também de solicitação em runtime. `usesCleartextTraffic=true` permite HTTP local/remoto, com risco adicional; prefira HTTPS.
 
 ## Build local
 Requisitos: Flutter stable (3.50.2 ou superior), JDK 21 e Android SDK. O repositório ainda não contém o wrapper Gradle Android completo; o workflow CI gera o scaffold Android temporariamente antes do build. Para preparar o ambiente local, execute `flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro .` uma vez e preserve o Manifest customizado em `android/app/src/main/AndroidManifest.xml`.
