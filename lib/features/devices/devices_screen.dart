@@ -24,14 +24,14 @@ class _DevicesScreenState extends State<DevicesScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final devices = await _manager.discover();
-      if (mounted) setState(() => _devices = devices);
+      if (mounted) { setState(() => _devices = devices); }
     } on SocketException catch (error) {
-      if (mounted) setState(() => _error =
-        'O Android bloqueou a abertura do socket de rede. Verifique se a versão instalada tem a permissão INTERNET e acesso à rede local. Detalhe: ${error.message}');
+      if (mounted) { setState(() => _error =
+        'O Android bloqueou a abertura do socket de rede. Verifique se a versão instalada tem a permissão INTERNET e acesso à rede local. Detalhe: ${error.message}'); }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Falha na descoberta de dispositivos: $error');
+      if (mounted) { setState(() => _error = 'Falha na descoberta de dispositivos: $error'); }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) { setState(() => _loading = false); }
     }
   }
 
