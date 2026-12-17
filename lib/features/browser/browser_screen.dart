@@ -41,11 +41,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
         onPageStarted: (url) {
           _address.text = url;
           _webError = null;
+          _media.clear();
+          _protectedMediaDetected = false;
           _capture(url);
           if (mounted) setState(() => _loading = true);
         },
         onPageFinished: (url) async {
           _address.text = url;
+          await AppDatabase.instance.addHistory(url, url);
           await _refreshNavigationState();
           if (mounted) setState(() => _loading = false);
           await _installPageEnhancements();
