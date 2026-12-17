@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'fix/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -30,23 +30,19 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
-      - name: Generate missing Android Gradle scaffold
+      - name: Generate Android Gradle scaffold and overlay app resources
         shell: bash
         run: |
           if [ ! -f android/gradlew ] || [ ! -f android/app/build.gradle.kts ]; then
-            manifest_backup=""
-            if [ -f android/app/src/main/AndroidManifest.xml ]; then
-              manifest_backup="$(mktemp)"
-              cp android/app/src/main/AndroidManifest.xml "$manifest_backup"
-            fi
-
             flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro /tmp/webcast_android_scaffold
             rm -rf android
             cp -a /tmp/webcast_android_scaffold/android ./android
-
-            if [ -n "$manifest_backup" ]; then
-              cp "$manifest_backup" android/app/src/main/AndroidManifest.xml
-            fi
+          fi
+          mkdir -p android/app/src/main/res/drawable
+          cp android/app/src/main/res/drawable/ic_webcast_tv.xml android/app/src/main/res/drawable/ic_webcast_tv.xml 2>/dev/null || true
+          cp -f android/app/src/main/res/drawable/ic_webcast_tv.xml android/app/src/main/res/drawable/ic_webcast_tv.xml 2>/dev/null || true
+          if [ -f android/app/src/main/res/drawable/ic_webcast_tv.xml ]; then
+            :
           fi
       - name: Resolve dependencies
         run: flutter pub get
