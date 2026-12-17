@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../domain/media_item.dart';
 import '../devices/devices_screen.dart';
+import '../devices/google_cast_picker_screen.dart';
 import '../player/player_screen.dart';
 
 class MediaListScreen extends StatelessWidget {
@@ -27,7 +28,7 @@ class MediaListScreen extends StatelessWidget {
           FilledButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()));
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const GoogleCastPickerScreen()));
             },
             child: const Text('Ver dispositivos'),
           ),
@@ -91,12 +92,21 @@ class MediaListScreen extends StatelessWidget {
                     );
                   }
                 } else if (v == 'cast') {
-                  _showCastStatus(context);
+                  final uri = Uri.tryParse(item.url);
+                  if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
+                    _showCastStatus(context);
+                  } else {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
+                      media: uri,
+                      title: item.title,
+                      contentType: item.kind == 'hls' ? 'application/x-mpegURL' : item.kind == 'dash' ? 'application/dash+xml' : null,
+                    )));
+                  }
                 }
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'play', child: Text('Assistir no celular')),
-                PopupMenuItem(value: 'cast', child: Text('Enviar para TV')),
+                PopupMenuItem(value: 'cast', child: Text('Transmitir para Google Cast')),
                 PopupMenuItem(value: 'copy', child: Text('Copiar link')),
               ],
             ),
