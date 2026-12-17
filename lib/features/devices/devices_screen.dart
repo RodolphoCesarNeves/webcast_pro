@@ -7,6 +7,7 @@ import '../../services/ssdp_discovery.dart';
 import 'google_cast_picker_screen.dart';
 import '../../services/drivers/dlna_adapter.dart';
 import '../../services/drivers/lg_webos_adapter.dart';
+import 'sony_bravia_remote_screen.dart';
 
 class DevicesScreen extends StatefulWidget {
   const DevicesScreen({super.key, this.mediaUri, this.mediaTitle});
@@ -174,6 +175,20 @@ class _DevicesScreenState extends State<DevicesScreen> {
                 Text('${device.manufacturer ?? ''} ${device.model ?? ''}'.trim()),
               ],
               const SizedBox(height: 8),
+              if (profile.brand == TvBrand.sony)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SonyBraviaRemoteScreen(address: device.address),
+                      ),
+                    ),
+                    icon: const Icon(Icons.settings_remote),
+                    label: const Text('Abrir controle Sony BRAVIA'),
+                  ),
+                ),
               if (widget.mediaUri != null && _dlna.supports(device))
                 SizedBox(
                   width: double.infinity,
