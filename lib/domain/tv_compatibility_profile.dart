@@ -4,9 +4,10 @@ enum CastProtocol {
   lgWebOsSsap,
   rokuEcp,
   dial,
+  sonyBraviaIpControl,
 }
 
-enum TvBrand { lg, samsung, philips, philco, tcl, google, roku, unknown }
+enum TvBrand { lg, samsung, philips, philco, tcl, sony, google, roku, unknown }
 
 class TvCompatibilityProfile {
   const TvCompatibilityProfile({
@@ -32,6 +33,17 @@ class TvCompatibilityProfile {
     String platform = '',
   }) {
     final identity = '$manufacturer $model $platform'.toLowerCase();
+    if (_has(identity, ['sony', 'bravia'])) {
+      final android = _has(identity, ['android', 'google tv']);
+      return TvCompatibilityProfile(
+        brand: TvBrand.sony,
+        platform: android ? 'BRAVIA Android TV / Google TV' : 'BRAVIA / geração anterior',
+        protocols: android
+            ? {CastProtocol.googleCast, CastProtocol.dlna, CastProtocol.sonyBraviaIpControl}
+            : {CastProtocol.dlna, CastProtocol.dial, CastProtocol.sonyBraviaIpControl},
+        notes: 'Google Cast depende do receptor integrado; IP Control/IRCC requer ativação na TV e PSK quando configurada.',
+      );
+    }
     if (_has(identity, ['chromecast', 'google tv', 'android tv']) &&
         !_has(identity, ['philips', 'philco', 'lg', 'samsung', 'tcl'])) {
       return const TvCompatibilityProfile(
