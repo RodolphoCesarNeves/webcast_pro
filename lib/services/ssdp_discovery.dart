@@ -124,6 +124,7 @@ class SsdpDiscovery {
     Duration timeout = const Duration(seconds: 3),
   }) async {
     final found = <String, CastDevice>{};
+    final pendingEnrichment = <Future<void>>[];
     final socket = await RawDatagramSocket.bind(
       InternetAddress.anyIPv4,
       0,
@@ -138,6 +139,7 @@ class SsdpDiscovery {
       const targets = [
         'urn:schemas-upnp-org:device:MediaRenderer:1',
         'urn:dial-multiscreen-org:service:dial:1',
+        'roku:ecp',
       ];
       for (final target in targets) {
         final request = 'M-SEARCH * HTTP/1.1\r\n'
@@ -192,7 +194,7 @@ class SsdpDiscovery {
           );
           found[deduplicationKey(device)] = device;
         } else if (location != null) {
-          unawaited(_enrichFromDescription(
+          pendingEnrichment.add(_enrichFromDescription(
             location: location,
             address: address,
             target: target,
@@ -206,6 +208,7 @@ class SsdpDiscovery {
       });
       await completer.future;
       timer.cancel();
+      await Future.wait(pendingEnrichment);
       await subscription.cancel();
       final devices = found.values.toList(growable: false)
         ..sort((a, b) => a.name.compareTo(b.name));
