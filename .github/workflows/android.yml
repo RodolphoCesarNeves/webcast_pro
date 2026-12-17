@@ -34,10 +34,19 @@ jobs:
         shell: bash
         run: |
           if [ ! -f android/gradlew ] || [ ! -f android/app/build.gradle.kts ]; then
+            manifest_backup=""
+            if [ -f android/app/src/main/AndroidManifest.xml ]; then
+              manifest_backup="$(mktemp)"
+              cp android/app/src/main/AndroidManifest.xml "$manifest_backup"
+            fi
+
             flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro /tmp/webcast_android_scaffold
             rm -rf android
             cp -a /tmp/webcast_android_scaffold/android ./android
-            git checkout -- android/app/src/main/AndroidManifest.xml
+
+            if [ -n "$manifest_backup" ]; then
+              cp "$manifest_backup" android/app/src/main/AndroidManifest.xml
+            fi
           fi
       - name: Resolve dependencies
         run: flutter pub get
