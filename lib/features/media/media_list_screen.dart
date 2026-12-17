@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/media_item.dart';
 import '../devices/devices_screen.dart';
 import '../devices/google_cast_picker_screen.dart';
-import '../devices/devices_screen.dart';
 import '../player/player_screen.dart';
 
 class MediaListScreen extends StatelessWidget {
@@ -22,7 +21,7 @@ class MediaListScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Transmissão para TV'),
         content: const Text(
-          'O dispositivo pode ser descoberto na rede, mas esta versão ainda não possui o driver Google Cast para iniciar uma sessão e enviar o vídeo. Abrir o player aqui reproduz somente no celular.',
+          'Escolha um receptor Google Cast para iniciar uma sessão. Para televisores sem Google Cast, use a opção Transmitir para Smart TV (DLNA) no menu do vídeo, se o modelo anunciar AVTransport.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Entendi')),
