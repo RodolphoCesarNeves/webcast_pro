@@ -3,6 +3,7 @@ import 'package:flutter_chrome_cast/discovery.dart';
 import 'package:flutter_chrome_cast/entities.dart';
 import 'package:flutter_chrome_cast/enums.dart';
 import 'package:flutter_chrome_cast/media.dart';
+import 'package:flutter_chrome_cast/session.dart';
 import 'package:flutter_chrome_cast/models/android/android.dart';
 
 /// Official Google Cast Sender SDK bridge for Android.
