@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/cast_device.dart';
 import '../../services/cast_manager.dart';
 import '../../services/ssdp_discovery.dart';
+import 'google_cast_picker_screen.dart';
 
 class DevicesScreen extends StatefulWidget {
   const DevicesScreen({super.key});
@@ -120,6 +121,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Dispositivos na rede'), actions: [
+      IconButton(tooltip: 'Google Cast', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GoogleCastPickerScreen())), icon: const Icon(Icons.cast)),
       IconButton(onPressed: _loading ? null : _scan, icon: const Icon(Icons.refresh)),
     ]),
     body: _loading
