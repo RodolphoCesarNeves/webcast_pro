@@ -1,0 +1,117 @@
+import 'package:http/http.dart' as http;
+import '../domain/cast_device.dart';
+import 'tv_cast_driver.dart';
+
+class DlnaAdapter implements TvCastDriver {
+  DlnaAdapter({http.Client? client}) : _client = client ?? http.Client();
+
+  final http.Client _client;
+  final Map<String, Uri> _controlUrls = {};
+
+  @override
+  String get id => 'dlna-upnp-avtransport';
+
+  @override
+  bool supports(CastDevice device) =>
+      device.location != null ||
+      device.protocol.toLowerCase().contains('upnp') ||
+      device.protocol.toLowerCase().contains('dlna');
+
+  static Uri? resolveAvTransportControlUrl(Uri descriptionUrl, String xml) {
+    final services = RegExp(r'<service\b[^>]*>(.*?)</service>',
+        caseSensitive: false, dotAll: true).allMatches(xml);
+    for (final service in services) {
+      final body = service.group(1) ?? '';
+      final type = RegExp(r'<serviceType[^>]*>(.*?)</serviceType>',
+              caseSensitive: false, dotAll: true)
+          .firstMatch(body)
+          ?.group(1)
+          ?.trim();
+      if (type == null || !type.toLowerCase().contains('avtransport')) {
+        continue;
+      }
+      final path = RegExp(r'<controlURL[^>]*>(.*?)</controlURL>',
+              caseSensitive: false, dotAll: true)
+          .firstMatch(body)
+          ?.group(1)
+          ?.trim();
+      if (path == null || path.isEmpty) return null;
+      final decoded = path
+          .replaceAll('&amp;', '&')
+          .replaceAll('&lt;', '<')
+          .replaceAll('&gt;', '>');
+      return descriptionUrl.resolve(decoded);
+    }
+    return null;
+  }
+
+  Future<Uri> _controlUrl(CastDevice device) async {
+    final cached = _controlUrls[device.address];
+    if (cached != null) return cached;
+    final description = device.location;
+    if (description == null) {
+      throw StateError('O dispositivo DLNA não informou a URL de descrição UPnP.');
+    }
+    final response = await _client.get(description).timeout(const Duration(seconds: 6));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw http.ClientException('Descrição UPnP respondeu HTTP ${response.statusCode}');
+    }
+    final control = resolveAvTransportControlUrl(description, response.body);
+    if (control == null) {
+      throw StateError('O dispositivo não anunciou o serviço UPnP AVTransport.');
+    }
+    _controlUrls[device.address] = control;
+    return control;
+  }
+
+  Future<void> _soap(CastDevice device, String action, String arguments) async {
+    final url = await _controlUrl(device);
+    final body = '<?xml version="1.0" encoding="utf-8"?>'
+        '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+        's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+        '<s:Body><u:$action xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">'
+        '<InstanceID>0</InstanceID>$arguments'
+        '</u:$action></s:Body></s:Envelope>';
+    final response = await _client
+        .post(url, headers: {
+          'Content-Type': 'text/xml; charset="utf-8"',
+          'SOAPAction': '"urn:schemas-upnp-org:service:AVTransport:1#$action"',
+        }, body: body)
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw http.ClientException('DLNA $action respondeu HTTP ${response.statusCode}');
+    }
+  }
+
+  @override
+  Future<void> connect(CastDevice device) async {
+    await _controlUrl(device);
+  }
+
+  @override
+  Future<void> play(CastDevice device, Uri media, {String? title}) async {
+    if (!const ['http', 'https'].contains(media.scheme) || media.host.isEmpty) {
+      throw ArgumentError.value(media, 'media', 'A mídia precisa usar HTTP ou HTTPS.');
+    }
+    final escaped = media.toString()
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+    await _soap(device, 'SetAVTransportURI',
+        '<CurrentURI>$escaped</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>');
+    await _soap(device, 'Play', '<Speed>1</Speed>');
+  }
+
+  @override
+  Future<void> pause(CastDevice device) => _soap(device, 'Pause', '');
+
+  @override
+  Future<void> stop(CastDevice device) => _soap(device, 'Stop', '');
+
+  @override
+  Future<void> disconnect(CastDevice device) async {
+    _controlUrls.remove(device.address);
+  }
+
+  void close() => _client.close();
+}
