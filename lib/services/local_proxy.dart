@@ -23,7 +23,7 @@ class LocalProxyService {
     }
     final router = Router()..get('/proxy', _proxy);
     _server = await shelf_io.serve(
-      const Pipeline().addHandler(router),
+      const Pipeline().addHandler(router.call),
       InternetAddress.anyIPv4,
       0,
     );
