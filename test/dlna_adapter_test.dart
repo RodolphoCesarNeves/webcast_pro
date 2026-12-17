@@ -36,6 +36,16 @@ void main() {
       );
     });
 
+    test('builds DIDL-Lite metadata and escapes title and URL', () {
+      final metadata = DlnaAdapter.buildDidlMetadata(
+        Uri.parse('https://cdn.example/video.mp4?token=a&part=b'),
+        title: 'Filme & Série',
+      );
+      expect(metadata, contains('Filme &amp; Série'));
+      expect(metadata, contains('video/mp4'));
+      expect(metadata, contains('token=a&amp;part=b'));
+    });
+
     test('supports absolute control URLs', () {
       final url = DlnaAdapter.resolveAvTransportControlUrl(
         Uri.parse('http://192.168.1.20/device.xml'),
