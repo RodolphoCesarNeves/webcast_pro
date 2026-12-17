@@ -40,7 +40,7 @@ class SsdpDiscovery {
     }
     final isMediaReceiver = normalizedTarget.contains('mediarenderer') ||
         normalizedTarget.contains('dial-multiscreen') ||
-        normalizedTarget.contains('roku:ecp');
+        normalizedTarget.contains('ecp');
     if (!isMediaReceiver) return null;
 
     for (final entry in _supportedVendors.entries) {
