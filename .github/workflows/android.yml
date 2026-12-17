@@ -53,12 +53,6 @@ jobs:
               cp "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" android/app/src/main/res/drawable/ic_webcast_tv.xml
             fi
           fi
-      - name: Install Android SDK 37 for plugin compatibility
-        shell: bash
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
-          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 37/' android/app/build.gradle.kts
       - name: Resolve dependencies
         run: flutter pub get
       - name: Static analysis
