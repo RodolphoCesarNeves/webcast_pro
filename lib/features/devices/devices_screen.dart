@@ -15,24 +15,106 @@ class _DevicesScreenState extends State<DevicesScreen> {
   List<CastDevice> _devices = [];
   bool _loading = false;
   String? _error;
+  final Map<String, bool?> _reachability = {};
+  String? _checkingAddress;
 
   @override
   void initState() { super.initState(); _scan(); }
 
   Future<void> _scan() async {
-    if (!mounted) { return; }
+    if (!mounted) return;
     setState(() { _loading = true; _error = null; });
     try {
       final devices = await _manager.discover();
-      if (mounted) { setState(() => _devices = devices); }
+      if (mounted) {
+        setState(() {
+          _devices = devices;
+          _reachability.clear();
+        });
+      }
     } on SocketException catch (error) {
-      if (mounted) { setState(() => _error =
-        'O Android bloqueou a abertura do socket de rede. Verifique se a versão instalada tem a permissão INTERNET e acesso à rede local. Detalhe: ${error.message}'); }
+      if (mounted) {
+        setState(() => _error =
+          'Não foi possível abrir o socket de descoberta. Confira a permissão de rede e se o celular está no mesmo Wi-Fi da TV. Detalhe: ${error.message}');
+      }
     } catch (error) {
-      if (mounted) { setState(() => _error = 'Falha na descoberta de dispositivos: $error'); }
+      if (mounted) setState(() => _error = 'Falha na descoberta de dispositivos: $error');
     } finally {
-      if (mounted) { setState(() => _loading = false); }
+      if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _checkReachability(CastDevice device) async {
+    setState(() => _checkingAddress = device.address);
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+      final uri = device.location ??
+          Uri(scheme: 'http', host: device.address, port: device.port);
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 4));
+      request.headers.set(HttpHeaders.acceptHeader, '*/*');
+      final response = await request.close().timeout(const Duration(seconds: 4));
+      await response.drain<void>();
+      if (mounted) setState(() => _reachability[device.address] = response.statusCode < 500);
+    } catch (_) {
+      if (mounted) setState(() => _reachability[device.address] = false);
+    } finally {
+      client?.close(force: true);
+      if (mounted) setState(() => _checkingAddress = null);
+    }
+  }
+
+  void _showDeviceDetails(CastDevice device) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(device.name, style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(device.endpoint),
+              Text(device.protocol),
+              const SizedBox(height: 12),
+              if (_checkingAddress == device.address)
+                const LinearProgressIndicator()
+              else if (_reachability[device.address] == true)
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.wifi, color: Colors.green),
+                  title: Text('Acessível na rede Wi-Fi'),
+                  subtitle: Text('O dispositivo respondeu ao teste de rede. Isso não significa que uma sessão de transmissão esteja ativa.'),
+                )
+              else if (_reachability[device.address] == false)
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.wifi_off, color: Colors.orange),
+                  title: Text('Não foi possível confirmar acesso'),
+                  subtitle: Text('O dispositivo foi descoberto por SSDP, mas não respondeu ao teste HTTP.'),
+                ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _checkingAddress == device.address
+                      ? null
+                      : () => _checkReachability(device),
+                  icon: const Icon(Icons.network_check),
+                  label: const Text('Verificar conexão com a TV'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'O celular e a TV podem estar na mesma rede sem existir uma sessão de transmissão. O envio de vídeos requer um driver Google Cast, DIAL, Roku ou DLNA compatível.',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -53,24 +135,20 @@ class _DevicesScreenState extends State<DevicesScreen> {
             ])))
         : _devices.isEmpty
           ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text(
-              'Nenhum dispositivo SSDP encontrado. Confirme que celular e TV estão na mesma rede Wi-Fi e que o roteador permite descoberta multicast.',
+              'Nenhum dispositivo compatível identificado. Confirme que celular e TV estão na mesma rede Wi-Fi e que a descoberta multicast está habilitada.',
               textAlign: TextAlign.center)))
           : ListView.builder(itemCount: _devices.length, itemBuilder: (context, index) {
               final device = _devices[index];
+              final reachable = _reachability[device.address];
               return ListTile(
-                leading: const Icon(Icons.tv),
+                leading: Icon(reachable == true ? Icons.tv : Icons.tv_outlined),
                 title: Text(device.name),
-                subtitle: Text('${device.endpoint} · ${device.protocol}'),
+                subtitle: Text(
+                  '${device.endpoint} · ${device.protocol}\n${reachable == true ? 'Acessível na rede' : reachable == false ? 'Sem resposta ao teste HTTP' : 'Encontrado na rede · não conectado para transmissão'}',
+                ),
+                isThreeLine: true,
                 trailing: const Icon(Icons.info_outline),
-                onTap: () => showModalBottomSheet<void>(context: context, builder: (context) => SafeArea(
-                  child: Padding(padding: const EdgeInsets.all(16), child: Column(
-                    mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(device.name, style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      Text(device.endpoint),
-                      const SizedBox(height: 8),
-                      const Text('Dispositivo encontrado na rede. A reprodução remota depende do driver específico do protocolo; a descoberta, sozinha, não garante compatibilidade de transmissão.'),
-                    ]))))
+                onTap: () => _showDeviceDetails(device),
               );
             }),
   );
