@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'fix/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -30,22 +30,27 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
-      - name: Generate missing Android Gradle scaffold
+      - name: Generate Android Gradle scaffold and overlay app resources
         shell: bash
         run: |
           if [ ! -f android/gradlew ] || [ ! -f android/app/build.gradle.kts ]; then
-            manifest_backup=""
+            custom_dir="$(mktemp -d)"
             if [ -f android/app/src/main/AndroidManifest.xml ]; then
-              manifest_backup="$(mktemp)"
-              cp android/app/src/main/AndroidManifest.xml "$manifest_backup"
+              mkdir -p "$custom_dir/app/src/main"
+              cp android/app/src/main/AndroidManifest.xml "$custom_dir/app/src/main/AndroidManifest.xml"
             fi
-
+            if [ -f android/app/src/main/res/drawable/ic_webcast_tv.xml ]; then
+              mkdir -p "$custom_dir/app/src/main/res/drawable"
+              cp android/app/src/main/res/drawable/ic_webcast_tv.xml "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml"
+            fi
             flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro /tmp/webcast_android_scaffold
             rm -rf android
             cp -a /tmp/webcast_android_scaffold/android ./android
-
-            if [ -n "$manifest_backup" ]; then
-              cp "$manifest_backup" android/app/src/main/AndroidManifest.xml
+            if [ -f "$custom_dir/app/src/main/AndroidManifest.xml" ]; then
+              cp "$custom_dir/app/src/main/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
+            fi
+            if [ -f "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" ]; then
+              cp "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" android/app/src/main/res/drawable/ic_webcast_tv.xml
             fi
           fi
       - name: Resolve dependencies
