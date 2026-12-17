@@ -4,15 +4,21 @@ import '../../domain/cast_device.dart';
 import '../../services/cast_manager.dart';
 import '../../services/ssdp_discovery.dart';
 import 'google_cast_picker_screen.dart';
+import '../../services/drivers/dlna_adapter.dart';
+import '../../services/drivers/lg_webos_adapter.dart';
 
 class DevicesScreen extends StatefulWidget {
-  const DevicesScreen({super.key});
+  const DevicesScreen({super.key, this.mediaUri, this.mediaTitle});
+  final Uri? mediaUri;
+  final String? mediaTitle;
   @override
   State<DevicesScreen> createState() => _DevicesScreenState();
 }
 
 class _DevicesScreenState extends State<DevicesScreen> {
   final CastManager _manager = CastManager(SsdpDiscovery());
+  final DlnaAdapter _dlna = DlnaAdapter();
+  final LgWebOsAdapter _lgWebOs = LgWebOsAdapter();
   List<CastDevice> _devices = [];
   bool _loading = false;
   String? _error;
@@ -65,6 +71,53 @@ class _DevicesScreenState extends State<DevicesScreen> {
     }
   }
 
+
+  Future<void> _transmitDlna(CastDevice device) async {
+    final media = widget.mediaUri;
+    if (media == null) return;
+    try {
+      await _dlna.connect(device);
+      await _dlna.play(device, media, title: widget.mediaTitle);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Comando de reprodução enviado para ${device.name}.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha na transmissão DLNA: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _pairLg(CastDevice device) async {
+    try {
+      await _lgWebOs.connect(
+        device.address,
+        onPairingState: (state) {
+          if (state.toString().toLowerCase().contains('prompt') && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Aceite a solicitação de pareamento na TV LG.')),
+            );
+          }
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sessão LG webOS conectada.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha no pareamento LG webOS: $error')),
+        );
+      }
+    }
+  }
+
   void _showDeviceDetails(CastDevice device) {
     showModalBottomSheet<void>(
       context: context,
@@ -107,15 +160,45 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   label: const Text('Verificar conexão com a TV'),
                 ),
               ),
+              if (device.manufacturer != null || device.model != null) ...[
+                const SizedBox(height: 6),
+                Text('${device.manufacturer ?? ''} ${device.model ?? ''}'.trim()),
+              ],
+              const SizedBox(height: 8),
+              if (widget.mediaUri != null && _dlna.supports(device))
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _transmitDlna(device),
+                    icon: const Icon(Icons.cast),
+                    label: const Text('Transmitir via DLNA'),
+                  ),
+                ),
+              if (device.name.toLowerCase().contains('lg') ||
+                  (device.platform ?? '').toLowerCase().contains('webos'))
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _pairLg(device),
+                    icon: const Icon(Icons.link),
+                    label: const Text('Parear controle LG webOS'),
+                  ),
+                ),
               const SizedBox(height: 8),
               const Text(
-                'O celular e a TV podem estar na mesma rede sem existir uma sessão de transmissão. O envio de vídeos requer um driver Google Cast, DIAL, Roku ou DLNA compatível.',
+                'Acessibilidade na rede não equivale a uma sessão de transmissão. O status de envio só é confirmado pelo protocolo/receptor.',
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _dlna.close();
+    super.dispose();
   }
 
   @override
