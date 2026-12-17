@@ -15,6 +15,11 @@ class BrowserNavigationPolicy {
   static Uri? normalizeAddress(String input) {
     final value = input.trim();
     if (value.isEmpty) return null;
+    final parsedInput = Uri.tryParse(value);
+    if (parsedInput != null && parsedInput.hasScheme &&
+        !const ['http', 'https'].contains(parsedInput.scheme.toLowerCase())) {
+      return null;
+    }
     final hasScheme = RegExp(r'^https?://', caseSensitive: false).hasMatch(value);
     final target = !hasScheme
         ? (value.contains(' ')
