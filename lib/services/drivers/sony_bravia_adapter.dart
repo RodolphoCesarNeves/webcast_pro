@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
 /// Sony BRAVIA IP Control / IRCC driver.
@@ -61,7 +63,12 @@ class SonyBraviaAdapter {
         'params': params,
         'id': id,
         'version': '1.0',
-      }.toString(),
+      jsonEncode({
+        'method': method,
+        'params': params,
+        'id': id,
+        'version': '1.0',
+      }),
     ).timeout(const Duration(seconds: 8));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw http.ClientException(
@@ -77,20 +84,11 @@ class SonyBraviaAdapter {
   }
 
   Map<String, dynamic> _decodeJson(String body) {
-    final decoded = http.Response(body, 200).body;
-    final value = _tryDecode(decoded);
+    final value = jsonDecode(body);
     if (value is! Map<String, dynamic>) {
       throw const FormatException('Resposta JSON inválida da TV Sony BRAVIA.');
     }
     return value;
-  }
-
-  Object? _tryDecode(String body) {
-    try {
-      return _jsonDecode(body);
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<Map<String, dynamic>> getPowerStatus(String address, {String? psk}) =>
