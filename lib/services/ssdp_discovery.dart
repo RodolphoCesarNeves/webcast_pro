@@ -49,8 +49,7 @@ class SsdpDiscovery {
     return null;
   }
 
-  static String deduplicationKey(CastDevice device) =>
-      '${device.address}:${device.port}:${device.protocol.toLowerCase()}';
+  static String deduplicationKey(CastDevice device) => device.address;
 
   Future<List<CastDevice>> discover({
     Duration timeout = const Duration(seconds: 3),
@@ -72,11 +71,11 @@ class SsdpDiscovery {
         'urn:dial-multiscreen-org:service:dial:1',
       ];
       for (final target in targets) {
-        final request = 'M-SEARCH * HTTP/1.1\\r\\n'
-            'HOST: 239.255.255.250:1900\\r\\n'
-            'MAN: "ssdp:discover"\\r\\n'
-            'MX: 2\\r\\n'
-            'ST: $target\\r\\n\\r\\n';
+        final request = 'M-SEARCH * HTTP/1.1\r\n'
+            'HOST: 239.255.255.250:1900\r\n'
+            'MAN: "ssdp:discover"\r\n'
+            'MX: 2\r\n'
+            'ST: $target\r\n\r\n';
         socket.send(
           utf8.encode(request),
           InternetAddress('239.255.255.250'),
@@ -92,7 +91,7 @@ class SsdpDiscovery {
 
         final response = utf8.decode(datagram.data, allowMalformed: true);
         final headers = <String, String>{};
-        for (final line in response.split(RegExp(r'\\r?\\n')).skip(1)) {
+        for (final line in response.split(RegExp(r'\r?\n')).skip(1)) {
           final separator = line.indexOf(':');
           if (separator > 0) {
             headers[line.substring(0, separator).trim().toLowerCase()] =
