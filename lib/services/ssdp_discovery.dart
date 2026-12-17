@@ -53,7 +53,7 @@ class SsdpDiscovery {
 
   static Map<String, String> parseDeviceDescription(String xml) {
     String tag(String name) => RegExp(
-      '<' + name + '[^>]*>(.*?)</' + name + '>',
+      '<$name[^>]*>(.*?)</$name>',
       caseSensitive: false,
       dotAll: true,
     ).firstMatch(xml)?.group(1)?.trim()
