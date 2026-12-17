@@ -15,11 +15,6 @@ class AppDatabase {
       await db.execute('CREATE TABLE history (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, title TEXT, visited_at TEXT)');
       await db.execute('CREATE TABLE playlist (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT UNIQUE, title TEXT, kind TEXT)');
       await db.execute('CREATE TABLE recent_media (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT UNIQUE, title TEXT, played_at TEXT)');
-    }, onUpgrade: (db, oldVersion, newVersion) async {
-      if (oldVersion < 2) {
-        await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_playlist_url ON playlist(url)');
-        await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_recent_media_url ON recent_media(url)');
-      }
     });
     return _db!;
   }
