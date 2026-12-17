@@ -3,6 +3,7 @@ import 'package:flutter_chrome_cast/discovery.dart';
 import 'package:flutter_chrome_cast/entities.dart';
 import 'package:flutter_chrome_cast/enums.dart';
 import 'package:flutter_chrome_cast/media.dart';
+import 'package:flutter_chrome_cast/models/android/android.dart';
 
 /// Official Google Cast Sender SDK bridge for Android.
 class GoogleCastSenderAdapter {
@@ -33,12 +34,12 @@ class GoogleCastSenderAdapter {
                     ? 'video/webm'
                     : 'video/mp4');
     await GoogleCastRemoteMediaClient.instance.loadMedia(
-      GoogleCastMediaInformationIOS(
+      GoogleCastMediaInformationAndroid(
         contentId: media.toString(),
         streamType: CastMediaStreamType.BUFFERED,
         contentUrl: media,
         contentType: mime,
-        metadata: GoogleCastMovieMediaMetadata(
+        metadata: GoogleCastMovieMediaMetadataAndroid(
           title: title ?? 'WebCast Pro',
           studio: 'WebCast Pro',
           releaseDate: DateTime.now(),
