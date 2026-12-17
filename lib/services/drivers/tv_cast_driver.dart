@@ -1,4 +1,4 @@
-import '../domain/cast_device.dart';
+import '../../domain/cast_device.dart';
 
 abstract interface class TvCastDriver {
   String get id;
