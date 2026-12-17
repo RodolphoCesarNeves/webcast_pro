@@ -32,7 +32,8 @@ class TvCompatibilityProfile {
     String platform = '',
   }) {
     final identity = '$manufacturer $model $platform'.toLowerCase();
-    if (_has(identity, ['chromecast', 'google tv', 'android tv'])) {
+    if (_has(identity, ['chromecast', 'google tv', 'android tv']) &&
+        !_has(identity, ['philips', 'philco', 'lg', 'samsung', 'tcl'])) {
       return const TvCompatibilityProfile(
         brand: TvBrand.google,
         platform: 'Android TV / Google TV',
