@@ -17,9 +17,10 @@ flowchart TD
  UI --> Cast[CastManager]
  Cast --> SSDP[SSDP / DIAL Discovery]
  Cast --> Drivers[Protocol Drivers]
- Drivers --> GCast[Google Cast SDK]
- Drivers --> DLNA[UPnP AVTransport]
- Drivers --> Roku[Roku ECP]
+ Drivers --> GCast[Google Cast Sender SDK]
+ Drivers --> DLNA[UPnP AVTransport SOAP]
+ Drivers --> LG[LG webOS SSAP]
+ Drivers --> Roku[Roku ECP legacy]
  UI --> Proxy[HTTP Proxy Local]
  Proxy --> Origin[Servidor de mídia remoto]
 ```
@@ -33,13 +34,28 @@ flowchart TD
 6. A transmissão só estará disponível quando houver um driver implementado para o protocolo do dispositivo.
 
 ## Matriz de compatibilidade e limitações
-- Chromecast/Google TV: requer SDK sender oficial e receiver compatível; DIAL não substitui Cast.
-- LG webOS: SSDP/DIAL e DLNA conforme modelo; WebSocket webOS requer pairing/autorização.
-- Samsung: DLNA/UPnP é a opção mais interoperável; SmartView não é API universal.
-- Philips: varia entre Android TV, Titan OS e Saphi.
-- Roku: ECP é protocolo local e depende do firmware.
-- Proxy atual encaminha HTTP, cabeçalhos e Range; não reescreve manifests HLS/DASH nem contorna DRM, autenticação proprietária ou tokens expirados.
-- WebView não expõe universalmente tráfego MSE/blob/DRM. Cobertura extra requer interceptação nativa e testes.
+
+| Marca / plataforma | Driver previsto | Recursos e limites |
+|---|---|---|
+| TCL / Chromecast / Android TV | Google Cast Sender SDK | Descoberta, sessão e envio de URL de mídia direta; depende do receptor Cast integrado. |
+| LG webOS | SSAP (webos_remote) + DLNA | Pareamento com confirmação na TV, controle remoto e volume via SSAP; mídia via DLNA quando AVTransport estiver disponível. |
+| LG NetCast legado | DLNA / DIAL | Sem SSAP; depende dos serviços anunciados pelo firmware. |
+| Samsung Tizen / Orsay | DLNA / DIAL | Reprodução DLNA quando MediaRenderer/AVTransport for anunciado; controle proprietário SmartThings não é universal. |
+| Philips Android / Google TV | Google Cast + DLNA | Cast apenas nos modelos com receptor integrado. |
+| Philips Saphi / Titan OS / Linux | DLNA / DIAL | Depende dos serviços de mídia publicados pelo modelo. |
+| Philco Android / Google TV | Google Cast + DLNA | Requer receptor Cast integrado. |
+| Philco Roku TV | Roku ECP legado / DIAL | Sujeito às configurações e restrições da versão Roku OS. |
+| Philco Linux proprietário | DLNA | Só se o aparelho anunciar UPnP AVTransport/MediaRenderer. |
+
+A identificação de fabricante/modelo é feita pelos cabeçalhos SSDP e, quando necessário, pelo XML de descrição UPnP. A matriz representa protocolos candidatos, não uma garantia de que todos os modelos de uma marca aceitem transmissão.
+
+- Google Cast Sender usa o SDK do Google para descoberta, sessão, envio de mídia e controle. O receptor precisa acessar a URL de mídia diretamente; URLs com cookies, tokens privados ou DRM podem falhar. Consulte a documentação do pacote Flutter Google Cast: https://pub.dev/packages/flutter_chrome_cast
+- LG webOS usa SSAP e exige que o usuário aceite o pareamento na TV na primeira conexão. A chave de pareamento é persistida no aparelho. Modelos NetCast antigos não usam SSAP e dependem de DLNA/DIAL. Consulte webos_remote: https://pub.dev/packages/webos_remote
+- Samsung Tizen/Orsay e Philips Saphi/Titan usam DLNA quando o firmware expõe AVTransport. Não existe um comando universal de controle remoto Samsung/Philips para todas as gerações.
+- Roku ECP é mantido como driver legado, mas a documentação Roku atual informa restrições a comandos ECP enviados por plataformas de terceiros. Não prometer controle remoto universal nem ignorar as regras da plataforma; validar por modelo e versão do sistema.
+- DLNA implementa descoberta da descrição UPnP, localização do serviço AVTransport, SOAP SetAVTransportURI, Play, Pause e Stop, com metadados DIDL-Lite. O receptor precisa aceitar o codec, MIME e URL remota.
+- Proxy atual encaminha HTTP, cabeçalhos e Range; ainda não reescreve manifests HLS/DASH nem resolve autenticação proprietária, DRM ou tokens expirados.
+- WebView não expõe universalmente tráfego MSE/blob/DRM. YouTube e outros serviços protegidos precisam de integração oficial do serviço/receptor.
 
 ## Android
 O Manifest declara INTERNET, estado de rede/Wi-Fi, CHANGE_WIFI_MULTICAST_STATE e a configuração do Google Cast Sender SDK; o ícone da aplicação usa um desenho vetorial de televisão. A descoberta multicast pode exigir aquisição de MulticastLock em alguns aparelhos/roteadores; isso precisa ser validado em hardware real. Permissões sensíveis precisam também de solicitação em runtime. `usesCleartextTraffic=true` permite HTTP local/remoto, com risco adicional; prefira HTTPS.
