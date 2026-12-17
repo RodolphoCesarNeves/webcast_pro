@@ -2,11 +2,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Sony BRAVIA IP Control / IRCC driver.
-///
-/// Enable Settings > Network & Internet > IP control on the TV.
-/// Supply the configured Pre-Shared Key (PSK) when authentication is enabled.
-/// Media playback itself is delegated to DLNA AVTransport or Google Cast.
+/// Sony BRAVIA IP Control / IRCC remote driver.
+/// Enable IP Control on the TV and supply its configured PSK when required.
+/// Media streaming is provided by the separate DLNA or Google Cast drivers.
 class SonyBraviaAdapter {
   SonyBraviaAdapter({http.Client? client, this.port = 80})
       : _client = client ?? http.Client();
@@ -58,12 +56,7 @@ class SonyBraviaAdapter {
     final response = await _client.post(
       _uri('/sony/$service', address),
       headers: _headers(psk),
-      body: {
-        'method': method,
-        'params': params,
-        'id': id,
-        'version': '1.0',
-      jsonEncode({
+      body: jsonEncode({
         'method': method,
         'params': params,
         'id': id,
@@ -72,23 +65,17 @@ class SonyBraviaAdapter {
     ).timeout(const Duration(seconds: 8));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw http.ClientException(
-        'Sony BRAVIA $method respondeu HTTP ${response.statusCode}. Confira IP Control e a PSK.',
+        'Sony BRAVIA $method respondeu HTTP ${response.statusCode}. Confira IP Control e PSK.',
       );
     }
-    final decoded = _decodeJson(response.body);
-    final errors = decoded['error'];
-    if (errors != null) {
-      throw StateError('Sony BRAVIA rejeitou $method: $errors');
-    }
-    return decoded;
-  }
-
-  Map<String, dynamic> _decodeJson(String body) {
-    final value = jsonDecode(body);
-    if (value is! Map<String, dynamic>) {
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Resposta JSON inválida da TV Sony BRAVIA.');
     }
-    return value;
+    if (decoded['error'] != null) {
+      throw StateError('Sony BRAVIA rejeitou $method: ${decoded['error']}');
+    }
+    return decoded;
   }
 
   Future<Map<String, dynamic>> getPowerStatus(String address, {String? psk}) =>
