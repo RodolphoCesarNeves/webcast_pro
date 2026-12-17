@@ -5,7 +5,11 @@ import 'package:flutter_chrome_cast/session.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
 
 class GoogleCastPickerScreen extends StatefulWidget {
-  const GoogleCastPickerScreen({super.key});
+  const GoogleCastPickerScreen({super.key, this.media, this.title, this.contentType});
+
+  final Uri? media;
+  final String? title;
+  final String? contentType;
 
   @override
   State<GoogleCastPickerScreen> createState() => _GoogleCastPickerScreenState();
@@ -26,6 +30,9 @@ class _GoogleCastPickerScreenState extends State<GoogleCastPickerScreen> {
     setState(() { _connecting = true; _error = null; });
     try {
       await _sender.connect(device);
+      if (widget.media != null) {
+        await _sender.play(widget.media!, title: widget.title, contentType: widget.contentType);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = 'Falha ao iniciar sessão Google Cast: $error');
     } finally {
