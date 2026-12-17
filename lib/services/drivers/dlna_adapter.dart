@@ -24,25 +24,47 @@ class DlnaAdapter implements TvCastDriver {
       final body = service.group(1) ?? '';
       final type = RegExp(r'<serviceType[^>]*>(.*?)</serviceType>',
               caseSensitive: false, dotAll: true)
-          .firstMatch(body)
-          ?.group(1)
-          ?.trim();
-      if (type == null || !type.toLowerCase().contains('avtransport')) {
-        continue;
-      }
+          .firstMatch(body)?.group(1)?.trim();
+      if (type == null || !type.toLowerCase().contains('avtransport')) continue;
       final path = RegExp(r'<controlURL[^>]*>(.*?)</controlURL>',
               caseSensitive: false, dotAll: true)
-          .firstMatch(body)
-          ?.group(1)
-          ?.trim();
+          .firstMatch(body)?.group(1)?.trim();
       if (path == null || path.isEmpty) return null;
-      final decoded = path
-          .replaceAll('&amp;', '&')
-          .replaceAll('&lt;', '<')
-          .replaceAll('&gt;', '>');
+      final decoded = path.replaceAll('&amp;', '&');
       return descriptionUrl.resolve(decoded);
     }
     return null;
+  }
+
+  static String _xmlEscape(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
+
+  static String buildDidlMetadata(Uri media, {String? title}) {
+    final path = media.path.toLowerCase();
+    final mime = path.endsWith('.m3u8')
+        ? 'application/vnd.apple.mpegurl'
+        : path.endsWith('.mpd')
+            ? 'application/dash+xml'
+            : path.endsWith('.webm')
+                ? 'video/webm'
+                : 'video/mp4';
+    final safeTitle = _xmlEscape(
+      title?.trim().isNotEmpty == true ? title!.trim() : 'WebCast Pro',
+    );
+    final safeUrl = _xmlEscape(media.toString());
+    final didl = '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
+        '<item id="0" parentID="-1" restricted="1">'
+        '<dc:title>$safeTitle</dc:title>'
+        '<upnp:class>object.item.videoItem</upnp:class>'
+        '<res protocolInfo="http-get:*:$mime:*">$safeUrl</res>'
+        '</item></DIDL-Lite>';
+    return _xmlEscape(didl);
   }
 
   Future<Uri> _controlUrl(CastDevice device) async {
@@ -72,12 +94,10 @@ class DlnaAdapter implements TvCastDriver {
         '<s:Body><u:$action xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">'
         '<InstanceID>0</InstanceID>$arguments'
         '</u:$action></s:Body></s:Envelope>';
-    final response = await _client
-        .post(url, headers: {
-          'Content-Type': 'text/xml; charset="utf-8"',
-          'SOAPAction': '"urn:schemas-upnp-org:service:AVTransport:1#$action"',
-        }, body: body)
-        .timeout(const Duration(seconds: 10));
+    final response = await _client.post(url, headers: {
+      'Content-Type': 'text/xml; charset="utf-8"',
+      'SOAPAction': '"urn:schemas-upnp-org:service:AVTransport:1#$action"',
+    }, body: body).timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw http.ClientException('DLNA $action respondeu HTTP ${response.statusCode}');
     }
@@ -93,12 +113,10 @@ class DlnaAdapter implements TvCastDriver {
     if (!const ['http', 'https'].contains(media.scheme) || media.host.isEmpty) {
       throw ArgumentError.value(media, 'media', 'A mídia precisa usar HTTP ou HTTPS.');
     }
-    final escaped = media.toString()
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
+    final escaped = _xmlEscape(media.toString());
+    final metadata = buildDidlMetadata(media, title: title);
     await _soap(device, 'SetAVTransportURI',
-        '<CurrentURI>$escaped</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>');
+        '<CurrentURI>$escaped</CurrentURI><CurrentURIMetaData>$metadata</CurrentURIMetaData>');
     await _soap(device, 'Play', '<Speed>1</Speed>');
   }
 
