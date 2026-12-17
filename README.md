@@ -3,7 +3,7 @@
 Navegador Android Flutter para detectar mídias web e preparar transmissão a dispositivos locais.
 
 ## Estado atual
-MVP em evolução. Inclui WebView, ponte JavaScript para elementos HTML `video`/`source`, classificação de URLs MP4/WebM/HLS/DASH, player Android via `video_player`, SQLite inicial, descoberta SSDP/DIAL, base Roku ECP e proxy HTTP básico.
+MVP em evolução. Inclui WebView com tratamento de falha de carregamento, ponte JavaScript para elementos HTML `video`/`source`, classificação de URLs MP4/WebM/HLS/DASH, player Android via `video_player`, persistência SQLite de favoritos/histórico/mídia recente/lista, importação de playlists M3U por URL, descoberta SSDP/DIAL, base Roku ECP e proxy HTTP básico. O menu lateral abre telas para todas as seções; downloads e navegador de arquivos ainda aguardam implementação completa.
 
 Não declarar como concluídos: Google Cast SDK, DLNA SOAP AVTransport, compatibilidade universal LG/Samsung/Philips, proxy HLS/DASH com reescrita de segmentos, downloads em foreground, IPTV ou espelhamento de tela. Isso exige implementações específicas e testes reais por modelo/firmware.
 
@@ -42,7 +42,7 @@ flowchart TD
 - WebView não expõe universalmente tráfego MSE/blob/DRM. Cobertura extra requer interceptação nativa e testes.
 
 ## Android
-Manifest declara INTERNET, estado de rede/Wi-Fi, multicast, foreground service, notificações e permissões de mídia. Permissões sensíveis precisam também de solicitação em runtime. `usesCleartextTraffic=true` permite HTTP local/remoto, com risco adicional; prefira HTTPS.
+O Manifest versionado declara INTERNET, estado de rede/Wi-Fi e CHANGE_WIFI_MULTICAST_STATE; o ícone da aplicação usa um desenho vetorial de televisão. A descoberta multicast pode exigir aquisição de MulticastLock em alguns aparelhos/roteadores; isso precisa ser validado em hardware real. Permissões sensíveis precisam também de solicitação em runtime. `usesCleartextTraffic=true` permite HTTP local/remoto, com risco adicional; prefira HTTPS.
 
 ## Build local
 Requisitos: Flutter stable (3.50.2 ou superior), JDK 21 e Android SDK. O repositório ainda não contém o wrapper Gradle Android completo; o workflow CI gera o scaffold Android temporariamente antes do build. Para preparar o ambiente local, execute `flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro .` uma vez e preserve o Manifest customizado em `android/app/src/main/AndroidManifest.xml`.
