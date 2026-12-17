@@ -34,15 +34,24 @@ jobs:
         shell: bash
         run: |
           if [ ! -f android/gradlew ] || [ ! -f android/app/build.gradle.kts ]; then
+            custom_dir="$(mktemp -d)"
+            if [ -f android/app/src/main/AndroidManifest.xml ]; then
+              mkdir -p "$custom_dir/app/src/main"
+              cp android/app/src/main/AndroidManifest.xml "$custom_dir/app/src/main/AndroidManifest.xml"
+            fi
+            if [ -f android/app/src/main/res/drawable/ic_webcast_tv.xml ]; then
+              mkdir -p "$custom_dir/app/src/main/res/drawable"
+              cp android/app/src/main/res/drawable/ic_webcast_tv.xml "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml"
+            fi
             flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro /tmp/webcast_android_scaffold
             rm -rf android
             cp -a /tmp/webcast_android_scaffold/android ./android
-          fi
-          mkdir -p android/app/src/main/res/drawable
-          cp android/app/src/main/res/drawable/ic_webcast_tv.xml android/app/src/main/res/drawable/ic_webcast_tv.xml 2>/dev/null || true
-          cp -f android/app/src/main/res/drawable/ic_webcast_tv.xml android/app/src/main/res/drawable/ic_webcast_tv.xml 2>/dev/null || true
-          if [ -f android/app/src/main/res/drawable/ic_webcast_tv.xml ]; then
-            :
+            if [ -f "$custom_dir/app/src/main/AndroidManifest.xml" ]; then
+              cp "$custom_dir/app/src/main/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
+            fi
+            if [ -f "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" ]; then
+              cp "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" android/app/src/main/res/drawable/ic_webcast_tv.xml
+            fi
           fi
       - name: Resolve dependencies
         run: flutter pub get
