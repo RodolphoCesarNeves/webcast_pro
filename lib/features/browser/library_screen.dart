@@ -91,15 +91,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
         FutureBuilder<List<Map<String, Object?>>>(
           future: _load(),
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-            if (snapshot.hasError) return Center(child: Text('Não foi possível carregar: ${snapshot.error}'));
+            if (snapshot.connectionState == ConnectionState.waiting) { return const Center(child: CircularProgressIndicator()); }
+            if (snapshot.hasError) { return Center(child: Text('Não foi possível carregar: ${snapshot.error}')); }
             final rows = snapshot.data ?? [];
-            if (rows.isEmpty) return Center(child: Text(switch (widget.section) {
+            if (rows.isEmpty) { return Center(child: Text(switch (widget.section) {
               LibrarySection.favorites => 'Você ainda não salvou favoritos.',
               LibrarySection.history => 'Seu histórico está vazio.',
               LibrarySection.recent => 'Nenhuma mídia reproduzida recentemente.',
               _ => 'Sua lista de reprodução está vazia.',
-            }));
+            })); }
             return ListView.builder(itemCount: rows.length, itemBuilder: (context, index) {
               final row = rows[index];
               final url = row['url'] as String? ?? '';
