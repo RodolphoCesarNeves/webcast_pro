@@ -70,7 +70,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     } catch (error) {
       setState(() => _message = 'Falha ao importar lista: $error');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
