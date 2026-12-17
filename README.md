@@ -5,7 +5,7 @@ Navegador Android Flutter para detectar mídias web e preparar transmissão a di
 ## Estado atual
 MVP em evolução. Inclui WebView com tratamento de falha de carregamento, ponte JavaScript para elementos HTML `video`/`source`, classificação de URLs MP4/WebM/HLS/DASH, player Android via `video_player`, persistência SQLite de favoritos/histórico/mídia recente/lista, importação de playlists M3U por URL, descoberta SSDP/DIAL, base Roku ECP e proxy HTTP básico. O menu lateral abre telas para todas as seções; downloads e navegador de arquivos ainda aguardam implementação completa.
 
-A camada de drivers agora inclui integração do Google Cast Sender SDK, DLNA UPnP AVTransport, LG webOS SSAP (pareamento/controle) e Roku ECP legado. Isso não significa compatibilidade universal: cada modelo/firmware precisa anunciar o serviço correspondente e ser validado em hardware.
+A camada de drivers agora inclui integração do Google Cast Sender SDK, DLNA UPnP AVTransport, LG webOS SSAP (pareamento/controle), Sony BRAVIA IP Control/IRCC e Roku ECP legado. Isso não significa compatibilidade universal: cada modelo/firmware precisa anunciar o serviço correspondente e ser validado em hardware.
 
 ## Arquitetura
 
@@ -46,12 +46,15 @@ flowchart TD
 | Philco Android / Google TV | Google Cast + DLNA | Requer receptor Cast integrado. |
 | Philco Roku TV | Roku ECP legado / DIAL | Sujeito às configurações e restrições da versão Roku OS. |
 | Philco Linux proprietário | DLNA | Só se o aparelho anunciar UPnP AVTransport/MediaRenderer. |
+| Sony BRAVIA Android TV / Google TV | Google Cast + DLNA + Sony IP Control/IRCC | Cast quando integrado; controle IP exige habilitação e PSK quando configurada. |
+| Sony BRAVIA legado | DLNA / DIAL + Sony IP Control/IRCC | Depende do firmware e da disponibilidade de AVTransport/IRCC. |
 
 A identificação de fabricante/modelo é feita pelos cabeçalhos SSDP e, quando necessário, pelo XML de descrição UPnP. A matriz representa protocolos candidatos, não uma garantia de que todos os modelos de uma marca aceitem transmissão.
 
 - Google Cast Sender usa o SDK do Google para descoberta, sessão, envio de mídia e controle. O receptor precisa acessar a URL de mídia diretamente; URLs com cookies, tokens privados ou DRM podem falhar. Consulte a documentação do pacote Flutter Google Cast: https://pub.dev/packages/flutter_chrome_cast
 - LG webOS usa SSAP e exige que o usuário aceite o pareamento na TV na primeira conexão. A chave de pareamento é persistida no aparelho. Modelos NetCast antigos não usam SSAP e dependem de DLNA/DIAL. Consulte webos_remote: https://pub.dev/packages/webos_remote
 - Samsung Tizen/Orsay e Philips Saphi/Titan usam DLNA quando o firmware expõe AVTransport. Não existe um comando universal de controle remoto Samsung/Philips para todas as gerações.
+- Sony BRAVIA: o driver IP Control consulta estado/identificação via JSON-RPC em `/sony/system` e envia teclas via SOAP IRCC em `/sony/IRCC`. Ative IP Control nas configurações de rede da TV e informe a PSK configurada no aplicativo. O controle remoto IRCC não substitui Google Cast/DLNA para reprodução de mídia. Consulte a documentação oficial Sony: https://pro-bravia.sony.net/remote-display-control/ircc-ip/ e https://pro-bravia.sony.net/remote-display-control/rest-api/guide/.
 - Roku ECP é mantido como driver legado, mas a documentação Roku atual informa restrições a comandos ECP enviados por plataformas de terceiros. Não prometer controle remoto universal nem ignorar as regras da plataforma; validar por modelo e versão do sistema.
 - DLNA implementa descoberta da descrição UPnP, localização do serviço AVTransport, SOAP SetAVTransportURI, Play, Pause e Stop, com metadados DIDL-Lite. O receptor precisa aceitar o codec, MIME e URL remota.
 - Proxy atual encaminha HTTP, cabeçalhos e Range; ainda não reescreve manifests HLS/DASH nem resolve autenticação proprietária, DRM ou tokens expirados.
