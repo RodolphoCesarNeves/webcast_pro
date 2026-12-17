@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: webcast-pro-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
@@ -26,6 +30,15 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Generate missing Android Gradle scaffold
+        shell: bash
+        run: |
+          if [ ! -f android/gradlew ] || [ ! -f android/app/build.gradle.kts ]; then
+            flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro /tmp/webcast_android_scaffold
+            rm -rf android
+            cp -a /tmp/webcast_android_scaffold/android ./android
+            git checkout -- android/app/src/main/AndroidManifest.xml
+          fi
       - name: Resolve dependencies
         run: flutter pub get
       - name: Static analysis
