@@ -1,40 +1,102 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../domain/media_item.dart';
+import '../devices/devices_screen.dart';
 import '../player/player_screen.dart';
 
 class MediaListScreen extends StatelessWidget {
-  const MediaListScreen({super.key, required this.items});
+  const MediaListScreen({
+    super.key,
+    required this.items,
+    this.protectedMediaDetected = false,
+  });
+
   final List<MediaItem> items;
+  final bool protectedMediaDetected;
+
+  void _showCastStatus(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Transmissão para TV'),
+        content: const Text(
+          'O dispositivo pode ser descoberto na rede, mas esta versão ainda não possui o driver Google Cast para iniciar uma sessão e enviar o vídeo. Abrir o player aqui reproduz somente no celular.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Entendi')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()));
+            },
+            child: const Text('Ver dispositivos'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Lista de vídeos'), actions: [
-      IconButton(onPressed: () {}, icon: const Icon(Icons.closed_caption)),
-      IconButton(onPressed: () {}, icon: const Icon(Icons.cast)),
-    ]),
+    appBar: AppBar(
+      title: const Text('Lista de vídeos'),
+      actions: [
+        IconButton(
+          tooltip: 'Transmitir para TV',
+          onPressed: () => _showCastStatus(context),
+          icon: const Icon(Icons.cast),
+        ),
+      ],
+    ),
     body: Column(children: [
-      const SwitchListTile(
-        value: false,
-        onChanged: null,
-        title: Text('Encaminhar o vídeo através do telefone'),
-        subtitle: Text('O proxy ainda não está conectado ao fluxo de reprodução.'),
-      ),
+      if (protectedMediaDetected)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.info_outline),
+                SizedBox(width: 10),
+                Expanded(child: Text(
+                  'Um player protegido ou baseado em segmentos (por exemplo, YouTube) foi detectado. O endereço interno não é um arquivo MP4/HLS público e não pode ser enviado diretamente pelo player local. É necessária integração com o receptor oficial do serviço.',
+                )),
+              ]),
+            ),
+          ),
+        ),
       Expanded(child: items.isEmpty
-        ? const Center(child: Text('Nenhuma mídia detectada nesta página.'))
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(protectedMediaDetected
+                ? 'Player detectado, mas sem URL de mídia direta exportável.'
+                : 'Nenhuma mídia direta detectada nesta página. Alguns sites usam DRM, blob ou segmentos protegidos.'),
+          ))
         : ListView.builder(itemCount: items.length, itemBuilder: (context, index) {
           final item = items[index];
           return ListTile(
             leading: const CircleAvatar(child: Icon(Icons.movie)),
             title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${item.kind}\\n${item.url}', maxLines: 3, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${item.kind}\n${item.url}', maxLines: 3, overflow: TextOverflow.ellipsis),
             isThreeLine: true,
             trailing: PopupMenuButton<String>(
-              onSelected: (v) {
-                if (v == 'play') Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(item: item)));
-                if (v == 'copy') ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copiado indisponível nesta versão.')));
+              onSelected: (v) async {
+                if (v == 'play') {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(item: item)));
+                } else if (v == 'copy') {
+                  await Clipboard.setData(ClipboardData(text: item.url));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Link copiado.')),
+                    );
+                  }
+                } else if (v == 'cast') {
+                  _showCastStatus(context);
+                }
               },
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'play', child: Text('Assistir no aplicativo')),
+                PopupMenuItem(value: 'play', child: Text('Assistir no celular')),
+                PopupMenuItem(value: 'cast', child: Text('Enviar para TV')),
                 PopupMenuItem(value: 'copy', child: Text('Copiar link')),
               ],
             ),
