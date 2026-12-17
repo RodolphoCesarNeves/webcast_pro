@@ -64,7 +64,7 @@ class DlnaAdapter implements TvCastDriver {
         '<upnp:class>object.item.videoItem</upnp:class>'
         '<res protocolInfo="http-get:*:$mime:*">$safeUrl</res>'
         '</item></DIDL-Lite>';
-    return _xmlEscape(didl);
+    return didl;
   }
 
   Future<Uri> _controlUrl(CastDevice device) async {
@@ -114,7 +114,7 @@ class DlnaAdapter implements TvCastDriver {
       throw ArgumentError.value(media, 'media', 'A mídia precisa usar HTTP ou HTTPS.');
     }
     final escaped = _xmlEscape(media.toString());
-    final metadata = buildDidlMetadata(media, title: title);
+    final metadata = _xmlEscape(buildDidlMetadata(media, title: title));
     await _soap(device, 'SetAVTransportURI',
         '<CurrentURI>$escaped</CurrentURI><CurrentURIMetaData>$metadata</CurrentURIMetaData>');
     await _soap(device, 'Play', '<Speed>1</Speed>');
