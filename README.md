@@ -45,7 +45,7 @@ flowchart TD
 Manifest declara INTERNET, estado de rede/Wi-Fi, multicast, foreground service, notificações e permissões de mídia. Permissões sensíveis precisam também de solicitação em runtime. `usesCleartextTraffic=true` permite HTTP local/remoto, com risco adicional; prefira HTTPS.
 
 ## Build local
-Requisitos: Flutter stable (3.50.2 ou superior), JDK 17 e Android SDK. O repositório ainda não contém o wrapper Gradle Android completo; o workflow CI gera o scaffold Android temporariamente antes do build. Para preparar o ambiente local, execute `flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro .` uma vez e preserve o Manifest customizado em `android/app/src/main/AndroidManifest.xml`.
+Requisitos: Flutter stable (3.50.2 ou superior), JDK 21 e Android SDK. O repositório ainda não contém o wrapper Gradle Android completo; o workflow CI gera o scaffold Android temporariamente antes do build. Para preparar o ambiente local, execute `flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro .` uma vez e preserve o Manifest customizado em `android/app/src/main/AndroidManifest.xml`.
 
 ```bash
 flutter pub get
@@ -57,7 +57,7 @@ flutter build apk --release
 APK: `build/app/outputs/flutter-apk/app-release.apk`.
 
 ## CI
-`.github/workflows/android.yml` gera o scaffold Gradle Android quando ausente, executa análise, testes e build release em pushes/PRs para `main` e pushes para `develop`. O APK, após build bem-sucedido, fica em Actions → workflow run → Artifacts → `webcast-pro-apk`.
+`.github/workflows/android.yml` gera o scaffold Gradle Android quando ausente, executa análise, testes e build release em pushes/PRs para `main` e pushes para `develop`. O build usa JDK 21 para evitar a incompatibilidade do Android Lint identificada na execução anterior. O APK, após build bem-sucedido, fica em Actions → workflow run → Artifacts → `webcast-pro-apk`.
 
 ## Git
 ```bash
