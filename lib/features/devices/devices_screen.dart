@@ -20,7 +20,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
   void initState() { super.initState(); _scan(); }
 
   Future<void> _scan() async {
-    if (!mounted) return;
+    if (!mounted) { return; }
     setState(() { _loading = true; _error = null; });
     try {
       final devices = await _manager.discover();
