@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/media_item.dart';
 import '../devices/devices_screen.dart';
 import '../devices/google_cast_picker_screen.dart';
+import '../devices/devices_screen.dart';
 import '../player/player_screen.dart';
 
 class MediaListScreen extends StatelessWidget {
@@ -84,6 +85,16 @@ class MediaListScreen extends StatelessWidget {
               onSelected: (v) async {
                 if (v == 'play') {
                   Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(item: item)));
+                } else if (v == 'dlna') {
+                  final uri = Uri.tryParse(item.url);
+                  if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
+                    _showCastStatus(context);
+                  } else {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => DevicesScreen(
+                      mediaUri: uri,
+                      mediaTitle: item.title,
+                    )));
+                  }
                 } else if (v == 'copy') {
                   await Clipboard.setData(ClipboardData(text: item.url));
                   if (context.mounted) {
@@ -107,6 +118,7 @@ class MediaListScreen extends StatelessWidget {
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'play', child: Text('Assistir no celular')),
                 PopupMenuItem(value: 'cast', child: Text('Transmitir para Google Cast')),
+                PopupMenuItem(value: 'dlna', child: Text('Transmitir para Smart TV (DLNA)')),
                 PopupMenuItem(value: 'copy', child: Text('Copiar link')),
               ],
             ),
