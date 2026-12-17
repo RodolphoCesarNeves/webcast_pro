@@ -1,5 +1,5 @@
 import 'package:http/http.dart' as http;
-import '../domain/cast_device.dart';
+import '../../domain/cast_device.dart';
 import 'tv_cast_driver.dart';
 
 class DlnaAdapter implements TvCastDriver {
