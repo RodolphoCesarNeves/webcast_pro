@@ -15,7 +15,7 @@ class GoogleCastSenderAdapter {
 
   bool get isConnected =>
       GoogleCastSessionManager.instance.connectionState ==
-      GoogleCastConnectState.ConnectionStateConnected;
+      GoogleCastConnectState.connected;
 
   Future<void> connect(GoogleCastDevice device) =>
       GoogleCastSessionManager.instance.startSessionWithDevice(device);
@@ -36,7 +36,7 @@ class GoogleCastSenderAdapter {
     await GoogleCastRemoteMediaClient.instance.loadMedia(
       GoogleCastMediaInformationAndroid(
         contentId: media.toString(),
-        streamType: CastMediaStreamType.BUFFERED,
+        streamType: CastMediaStreamType.buffered,
         contentUrl: media,
         contentType: mime,
         metadata: GoogleCastMovieMediaMetadataAndroid(
