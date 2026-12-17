@@ -1,0 +1,39 @@
+class BrowserNavigationPolicy {
+  static const blockedAdDomains = <String>{
+    'doubleclick.net',
+    'googlesyndication.com',
+    'googleadservices.com',
+    'popads.net',
+    'popcash.net',
+    'propellerads.com',
+    'exoclick.com',
+    'adsterra.com',
+    'onclicka.com',
+    'trafficjunky.com',
+  };
+
+  static Uri? normalizeAddress(String input) {
+    final value = input.trim();
+    if (value.isEmpty) return null;
+    final hasScheme = RegExp(r'^https?://', caseSensitive: false).hasMatch(value);
+    final target = !hasScheme
+        ? (value.contains(' ')
+            ? 'https://www.google.com/search?q=${Uri.encodeQueryComponent(value)}'
+            : 'https://$value')
+        : value;
+    final uri = Uri.tryParse(target);
+    if (uri == null ||
+        !const ['http', 'https'].contains(uri.scheme.toLowerCase()) ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri;
+  }
+
+  static bool isBlockedAdUrl(String rawUrl) {
+    final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
+    if (host.isEmpty) return false;
+    return blockedAdDomains.any((domain) =>
+        host == domain || host.endsWith('.$domain'));
+  }
+}
