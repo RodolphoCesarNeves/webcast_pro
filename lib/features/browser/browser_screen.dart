@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../data/app_database.dart';
@@ -102,8 +102,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     final uri = Uri.tryParse(value);
     if (uri == null || uri.host.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Endereço inválido.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Endereço inválido.')),
+        );
+      }
       return;
     }
     await _web.loadRequest(uri);
