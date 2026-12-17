@@ -22,7 +22,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final List<String> _tabs = ['https://www.google.com'];
   bool _desktop = false;
   bool _loading = true;
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+  bool _popupBlocking = true;
   String? _webError;
+
+  static const _popupHosts = <String>[
+    'doubleclick.net',
+    'googlesyndication.com',
+    'googleadservices.com',
+    'popads.net',
+    'popcash.net',
+    'propellerads.com',
+    'exoclick.com',
+    ' adsterra.com',
+    'onclicka.com',
+    'trafficjunky.com',
+  ];
 
   @override
   void initState() {
@@ -39,10 +55,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
           _capture(url);
           if (mounted) setState(() => _loading = true);
         },
-        onPageFinished: (url) {
+        onPageFinished: (url) async {
           _address.text = url;
+          await _refreshNavigationState();
           if (mounted) setState(() => _loading = false);
-          _installSniffer();
+          await _installPageEnhancements();
         },
         onWebResourceError: (error) {
           if (error.isForMainFrame != false && mounted) {
@@ -54,10 +71,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
         },
         onNavigationRequest: (request) {
           _capture(request.url);
+          if (_popupBlocking && _isBlockedAdUrl(request.url)) {
+            return NavigationDecision.prevent;
+          }
           return NavigationDecision.navigate;
         },
       ))
       ..loadRequest(Uri.parse(_tabs.first));
+  }
+
+  bool _isBlockedAdUrl(String raw) {
+    final host = Uri.tryParse(raw)?.host.toLowerCase() ?? '';
+    return _popupHosts.any((domain) =>
+        host == domain.trim() || host.endsWith('.${domain.trim()}'));
   }
 
   void _capture(String url) {
@@ -67,17 +93,57 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
-  Future<void> _installSniffer() async {
-    const js = '''
+  Future<void> _refreshNavigationState() async {
+    final back = await _web.canGoBack();
+    final forward = await _web.canGoForward();
+    if (mounted) {
+      setState(() {
+        _canGoBack = back;
+        _canGoForward = forward;
+      });
+    }
+  }
+
+  Future<void> _installPageEnhancements() async {
+    final popupJs = _popupBlocking ? '''
+      (function() {
+        if (window.__webcastPopupBlocker) return;
+        window.__webcastPopupBlocker = true;
+        window.open = function() { return null; };
+        document.addEventListener('click', function(event) {
+          var link = event.target && event.target.closest ? event.target.closest('a[target="_blank"]') : null;
+          if (link) {
+            event.preventDefault();
+            link.target = '_self';
+            if (link.href) window.location.href = link.href;
+          }
+        }, true);
+        document.addEventListener('submit', function(event) {
+          var form = event.target;
+          if (form && form.target === '_blank') form.target = '_self';
+        }, true);
+      })();
+    ''' : '''
+      (function() {
+        window.__webcastPopupBlocker = false;
+      })();
+    ''';
+
+    const mediaJs = '''
       (function() {
         if (window.__webcastSnifferInstalled) return;
         window.__webcastSnifferInstalled = true;
-        function report(u) { try { WebCastChannel.postMessage(u); } catch(e) {} }
+        function report(u) {
+          try {
+            if (u && (u.indexOf('http://') === 0 || u.indexOf('https://') === 0))
+              WebCastChannel.postMessage(u);
+          } catch(e) {}
+        }
         function scan(root) {
           if (!root || !root.querySelectorAll) return;
           root.querySelectorAll('video, source').forEach(function(e) {
-            if (e.currentSrc) report(e.currentSrc);
-            if (e.src) report(e.src);
+            report(e.currentSrc);
+            report(e.src);
           });
         }
         scan(document);
@@ -85,39 +151,66 @@ class _BrowserScreenState extends State<BrowserScreen> {
           records.forEach(function(record) {
             record.addedNodes.forEach(function(node) {
               if (node.nodeType === 1) {
-                if ((node.tagName === 'VIDEO' || node.tagName === 'SOURCE') && node.src) report(node.src);
+                if (node.matches && node.matches('video,source')) {
+                  report(node.currentSrc); report(node.src);
+                }
                 scan(node);
               }
             });
           });
         }).observe(document.documentElement, {childList:true, subtree:true});
-        document.addEventListener('play', function(e) {
-          if (e.target && e.target.currentSrc) report(e.target.currentSrc);
-        }, true);
-        document.addEventListener('loadedmetadata', function(e) {
-          if (e.target && e.target.currentSrc) report(e.target.currentSrc);
-        }, true);
+        ['play','loadedmetadata','canplay'].forEach(function(name) {
+          document.addEventListener(name, function(e) {
+            if (e.target && e.target.tagName === 'VIDEO') {
+              report(e.target.currentSrc);
+              report(e.target.src);
+              if (e.target.querySelectorAll) scan(e.target);
+            }
+          }, true);
+        });
       })();
     ''';
-    try { await _web.runJavaScript(js); } catch (_) {}
+
+    try {
+      await _web.runJavaScript(popupJs);
+      await _web.runJavaScript(mediaJs);
+    } catch (_) {
+      // Some sites block script injection; browsing should continue normally.
+    }
   }
 
   Future<void> _go() async {
     var value = _address.text.trim();
     if (value.isEmpty) return;
-    if (!value.startsWith('http://') && !value.startsWith('https://')) {
-      value = 'https://$value';
+    final hasScheme = RegExp(r'^https?://', caseSensitive: false).hasMatch(value);
+    if (!hasScheme) {
+      value = value.contains(' ') ? 'https://www.google.com/search?q=${Uri.encodeQueryComponent(value)}' : 'https://$value';
     }
     final uri = Uri.tryParse(value);
     if (uri == null || uri.host.isEmpty) {
-      _showMessage('Endereço inválido.');
+      _showMessage('Endereço ou pesquisa inválida.');
       return;
     }
+    FocusScope.of(context).unfocus();
+    setState(() { _loading = true; _webError = null; });
     try {
       await _web.loadRequest(uri);
-      await AppDatabase.instance.addHistory(value, value);
     } catch (error) {
       if (mounted) setState(() { _loading = false; _webError = error.toString(); });
+    }
+  }
+
+  Future<void> _home() async {
+    _address.text = 'https://www.google.com';
+    await _go();
+  }
+
+  Future<void> _retry() async {
+    setState(() { _webError = null; _loading = true; });
+    try {
+      await _web.reload();
+    } catch (_) {
+      await _go();
     }
   }
 
@@ -131,14 +224,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
       section: section,
       onOpenUrl: (url) async {
         _address.text = url;
-        await _web.loadRequest(Uri.parse(url));
+        await _go();
       },
     )));
   }
 
   void _newTab() {
     setState(() => _tabs.add('https://www.google.com'));
-    _web.loadRequest(Uri.parse(_tabs.last));
+    _address.text = _tabs.last;
+    _go();
+  }
+
+  Future<void> _togglePopupBlocker() async {
+    setState(() => _popupBlocking = !_popupBlocking);
+    await _installPageEnhancements();
+    _showMessage(_popupBlocking
+        ? 'Bloqueador básico de pop-ups ativado.'
+        : 'Bloqueador de pop-ups desativado.');
   }
 
   @override
@@ -155,7 +257,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           Icon(Icons.connected_tv, size: 46, color: Color(0xFFFFC928)),
           SizedBox(height: 10),
           Text('WebCast Pro', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          Text('Navegador e transmissor de mídia · 0.2.0'),
+          Text('Navegador e transmissor de mídia · 0.4.0'),
         ])),
       _drawerItem(Icons.star, 'Favoritos', LibrarySection.favorites),
       _drawerItem(Icons.history, 'Histórico do navegador', LibrarySection.history),
@@ -170,46 +272,75 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _drawerItem(Icons.info_outline, 'Ajuda & Sobre', LibrarySection.about),
     ])),
     appBar: AppBar(
-      leading: Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(ctx).openDrawer())),
+      leading: Builder(builder: (ctx) => IconButton(
+        icon: const Icon(Icons.menu),
+        onPressed: () => Scaffold.of(ctx).openDrawer(),
+      )),
       titleSpacing: 0,
       title: TextField(
         controller: _address,
         keyboardType: TextInputType.url,
         textInputAction: TextInputAction.go,
         onSubmitted: (_) => _go(),
-        decoration: const InputDecoration(hintText: 'Pesquisar ou digitar endereço', border: InputBorder.none),
+        decoration: const InputDecoration(
+          hintText: 'Pesquisar ou digitar endereço',
+          border: InputBorder.none,
+          isDense: true,
+        ),
       ),
       actions: [
-        IconButton(icon: const Icon(Icons.arrow_forward), tooltip: 'Acessar endereço', onPressed: _go),
-        IconButton(icon: const Icon(Icons.refresh), onPressed: () => _web.reload()),
-        IconButton(icon: Icon(Icons.play_circle_fill, color: _media.isEmpty ? Colors.white38 : const Color(0xFFFFC928)),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media)))),
-        IconButton(icon: const Icon(Icons.tab), tooltip: '${_tabs.length} abas', onPressed: _newTab),
-        IconButton(icon: const Icon(Icons.cast), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()))),
-        PopupMenuButton<String>(onSelected: (v) async {
-          if (v == 'desktop') {
-            setState(() => _desktop = !_desktop);
-            await _web.setUserAgent(_desktop
-              ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'
-              : null);
-            await _web.reload();
-          } else if (v == 'clear') {
-            await _web.clearCache();
-            _showMessage('Cache do navegador limpo.');
-          } else if (v == 'copy') {
-            await Clipboard.setData(ClipboardData(text: _address.text));
-            _showMessage('Endereço copiado.');
-          } else if (v == 'favorite') {
-            await AppDatabase.instance.addFavorite(_address.text, _address.text);
-            _showMessage('Página adicionada aos favoritos.');
-          }
-        }, itemBuilder: (_) => [
-          PopupMenuItem(value: 'desktop', child: Text(_desktop ? 'Modo móvel' : 'Modo desktop')),
-          const PopupMenuItem(value: 'favorite', child: Text('Adicionar aos favoritos')),
-          const PopupMenuItem(value: 'clear', child: Text('Limpar cache')),
-          const PopupMenuItem(value: 'copy', child: Text('Copiar endereço')),
-        ]),
+        PopupMenuButton<String>(
+          onSelected: (v) async {
+            if (v == 'desktop') {
+              setState(() => _desktop = !_desktop);
+              await _web.setUserAgent(_desktop
+                ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'
+                : null);
+              await _web.reload();
+            } else if (v == 'clear') {
+              await _web.clearCache();
+              _showMessage('Cache do navegador limpo.');
+            } else if (v == 'copy') {
+              await Clipboard.setData(ClipboardData(text: _address.text));
+              _showMessage('Endereço copiado.');
+            } else if (v == 'favorite') {
+              await AppDatabase.instance.addFavorite(_address.text, _address.text);
+              _showMessage('Página adicionada aos favoritos.');
+            } else if (v == 'popups') {
+              await _togglePopupBlocker();
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'desktop', child: Text(_desktop ? 'Modo móvel' : 'Modo desktop')),
+            PopupMenuItem(value: 'popups', child: Text(_popupBlocking ? 'Desativar bloqueador de pop-ups' : 'Ativar bloqueador de pop-ups')),
+            const PopupMenuItem(value: 'favorite', child: Text('Adicionar aos favoritos')),
+            const PopupMenuItem(value: 'clear', child: Text('Limpar cache')),
+            const PopupMenuItem(value: 'copy', child: Text('Copiar endereço')),
+          ],
+        ),
       ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(44),
+        child: Row(children: [
+          IconButton(tooltip: 'Voltar', onPressed: _canGoBack ? () async { await _web.goBack(); await _refreshNavigationState(); } : null, icon: const Icon(Icons.arrow_back)),
+          IconButton(tooltip: 'Avançar', onPressed: _canGoForward ? () async { await _web.goForward(); await _refreshNavigationState(); } : null, icon: const Icon(Icons.arrow_forward)),
+          IconButton(tooltip: 'Página inicial', onPressed: _home, icon: const Icon(Icons.home_outlined)),
+          IconButton(tooltip: 'Recarregar', onPressed: _retry, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'Vídeos detectados',
+            icon: Icon(Icons.play_circle_fill, color: _media.isEmpty ? Colors.white38 : const Color(0xFFFFC928)),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media))),
+          ),
+          IconButton(tooltip: 'Nova aba', icon: const Icon(Icons.tab), onPressed: _newTab),
+          IconButton(tooltip: 'Dispositivos', icon: const Icon(Icons.cast), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()))),
+          const Spacer(),
+          Padding(padding: const EdgeInsets.only(right: 8), child: Icon(
+            _popupBlocking ? Icons.shield : Icons.shield_outlined,
+            color: _popupBlocking ? const Color(0xFFFFC928) : Colors.white54,
+            size: 18,
+          )),
+        ]),
+      ),
     ),
     body: Column(children: [
       if (_loading) const LinearProgressIndicator(minHeight: 2),
@@ -224,7 +355,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               const SizedBox(height: 8),
               Text(_webError!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              ElevatedButton.icon(onPressed: () { setState(() => _webError = null); _go(); }, icon: const Icon(Icons.refresh), label: const Text('Tentar novamente')),
+              ElevatedButton.icon(onPressed: _retry, icon: const Icon(Icons.refresh), label: const Text('Tentar novamente')),
             ]),
           )))),
       ])),
