@@ -5,6 +5,10 @@ class CastDevice {
     required this.port,
     required this.protocol,
     this.location,
+    this.manufacturer,
+    this.model,
+    this.platform,
+    this.supportedProtocols = const [],
   });
 
   final String name;
@@ -12,6 +16,10 @@ class CastDevice {
   final int port;
   final String protocol;
   final Uri? location;
+  final String? manufacturer;
+  final String? model;
+  final String? platform;
+  final List<String> supportedProtocols;
 
   String get endpoint => '$address:$port';
 }
