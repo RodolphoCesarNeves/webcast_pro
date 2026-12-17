@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../../domain/cast_device.dart';
+import '../../domain/tv_compatibility_profile.dart';
 import '../../services/cast_manager.dart';
 import '../../services/ssdp_discovery.dart';
 import 'google_cast_picker_screen.dart';
@@ -119,6 +120,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   void _showDeviceDetails(CastDevice device) {
+    final profile = TvCompatibilityProfile.identify(
+      manufacturer: device.manufacturer ?? device.name,
+      model: device.model ?? '',
+      platform: device.platform ?? '',
+    );
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -132,6 +138,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
               const SizedBox(height: 8),
               Text(device.endpoint),
               Text(device.protocol),
+              Text('Sistema: ${profile.platform}'),
+              Text('Protocolos previstos: ${profile.protocols.map((p) => p.name).join(', ')}'),
+              Text(profile.notes),
               const SizedBox(height: 12),
               if (_checkingAddress == device.address)
                 const LinearProgressIndicator()
