@@ -39,6 +39,8 @@ class MediaManifestCapture {
           : _parser.parseDash(source, manifestUri);
 
       for (final variant in variants) {
+        final path = variant.url.path.toLowerCase();
+        if (const ['.m4s', '.ts', '.aac', '.vtt'].any(path.endsWith)) continue;
         final item = _sniffer.parse(
           variant.url.toString(),
           pageUrl: pageUrl,
