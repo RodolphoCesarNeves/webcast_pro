@@ -59,9 +59,16 @@ jobs:
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           NDK_VERSION="28.2.13676358"
+          NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
           for attempt in 1 2 3; do
-            rm -rf "$SDK_ROOT/ndk/$NDK_VERSION"
-            if yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
+            if [ -f "$NDK_DIR/source.properties" ]; then
+              echo "NDK $NDK_VERSION already installed"
+              break
+            fi
+            rm -rf "$NDK_DIR"
+            yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION" || true
+            if [ -f "$NDK_DIR/source.properties" ]; then
+              echo "NDK $NDK_VERSION installed and verified"
               break
             fi
             if [ "$attempt" -eq 3 ]; then
