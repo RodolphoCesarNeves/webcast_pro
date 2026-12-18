@@ -103,7 +103,7 @@ segment-002.ts
       final oversized = capture.parse(
         kind: 'HLS',
         url: 'https://cdn.example/master.m3u8',
-        source: 'x' * 131073,
+        source: List<String>.filled(131073, 'x').join(),
       );
 
       expect(malformed, hasLength(1));
