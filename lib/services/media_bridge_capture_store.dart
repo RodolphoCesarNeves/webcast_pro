@@ -31,10 +31,14 @@ class MediaBridgeChunk {
       final chunkCount = value['chunkCount'];
       final encoded = value['data'];
       if (bufferId is! int || appendId is! int || chunkIndex is! int ||
-          chunkCount is! int || encoded is! String) return null;
+          chunkCount is! int || encoded is! String) {
+        return null;
+      }
       if (bufferId < 0 || appendId < 0 || chunkIndex < 0 ||
           chunkCount < 1 || chunkIndex >= chunkCount ||
-          chunkCount > 16384 || encoded.length > 4 * 1024 * 1024) return null;
+          chunkCount > 16384 || encoded.length > 4 * 1024 * 1024) {
+        return null;
+      }
       final bytes = base64Decode(encoded);
       if (bytes.isEmpty || bytes.length > maxChunkBytes) return null;
       return MediaBridgeChunk(
