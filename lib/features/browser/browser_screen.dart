@@ -55,6 +55,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           // item captured by onNavigationRequest immediately before playback.
           if (!BrowserNavigationPolicy.isDirectMediaUrl(url)) {
             _media.clear();
+            _mseBuffers.clear();
             _protectedMediaDetected = false;
           }
           _capture(url);
@@ -533,7 +534,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           }, true);
         });
         // Some SPA players replace currentSrc without inserting a new DOM node.
-        window.setInterval(function() { scan(document); scanMediaResources(); detectDynamicPlayers(); }, 1500);
+        window.setInterval(function() { installMseObserver(); scan(document); scanMediaResources(); detectDynamicPlayers(); }, 1500);
       })();
     ''';
 
