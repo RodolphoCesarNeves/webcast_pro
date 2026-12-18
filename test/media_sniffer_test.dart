@@ -50,6 +50,18 @@ void main() {
         'Noite Feliz.mp4',
       );
     });
+    test('aceita URL HTTP de video sem extensão quando veio de elemento de mídia', () {
+      final item = sniffer.parse(
+        'https://cdn.example/watch?id=stream-42',
+        allowUnknownStream: true,
+        title: 'Fluxo de mídia detectado',
+      );
+      expect(item?.kind, 'STREAM');
+      expect(item?.url, 'https://cdn.example/watch?id=stream-42');
+    });
+    test('continua rejeitando URL desconhecida sem autorização explícita', () {
+      expect(sniffer.parse('https://example.org/watch?id=1'), isNull);
+    });
     test('ignora páginas HTML', () {
       expect(sniffer.parse('https://example.org/watch'), isNull);
     });
