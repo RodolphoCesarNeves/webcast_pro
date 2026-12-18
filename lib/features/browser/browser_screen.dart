@@ -121,12 +121,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _web.loadRequest(uri);
       return;
     }
-    if (message.startsWith('WEBCAST_BLOB_MSE:')) {
-      _showMessage('Player dinâmico detectado (blob/MSE). O endereço interno não é uma URL direta; procurando manifesto ou fonte exportável.');
-      return;
-    }
-    if (message.startsWith('WEBCAST_EMBEDDED_PLAYER:')) {
-      _showMessage('Player incorporado detectado. Se estiver em outro domínio, o navegador não pode inspecionar seu conteúdo interno.');
+    if (message.startsWith('WEBCAST_BLOB_MSE:') ||
+        message.startsWith('WEBCAST_EMBEDDED_PLAYER:') ||
+        message.startsWith('WEBCAST_PLAYER_ACTIVE:')) {
+      // Keep a visible player-detected state even when the stream is exposed
+      // only as blob/MSE or lives inside a cross-origin iframe. This is a
+      // diagnostic signal, not a claim that the stream is directly castable.
+      if (mounted && !_protectedMediaDetected) {
+        setState(() => _protectedMediaDetected = true);
+      }
       return;
     }
     const manifestPrefix = 'WEBCAST_MANIFEST:';
@@ -359,6 +362,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         }
         var reportedBlobPlayers = Object.create(null);
         var reportedFrames = Object.create(null);
+        var reportedActivePlayers = new WeakSet();
         function detectDynamicPlayers() {
           document.querySelectorAll('video').forEach(function(video) {
             var source = video.currentSrc || video.src || '';
@@ -366,13 +370,24 @@ class _BrowserScreenState extends State<BrowserScreen> {
               reportedBlobPlayers[source] = true;
               try { WebCastChannel.postMessage('WEBCAST_BLOB_MSE:' + document.title + '|' + location.href); } catch(e) {}
             }
+            // A playing HTML video is useful evidence even when its URL has
+            // no recognizable suffix and the browser exposes no MIME type.
+            if (!video.paused && (video.readyState >= 2 || video.currentTime > 0) &&
+                !reportedActivePlayers.has(video)) {
+              reportedActivePlayers.add(video);
+              try { WebCastChannel.postMessage('WEBCAST_PLAYER_ACTIVE:' + document.title + '|' + location.href); } catch(e) {}
+            }
           });
           document.querySelectorAll('iframe').forEach(function(frame) {
             var frameUrl = frame.src || frame.getAttribute('src') || '';
             if (!frameUrl || frameUrl.indexOf('http') !== 0) return;
             try {
               var frameOrigin = new URL(frameUrl, location.href).origin;
-              if (frameOrigin !== location.origin && !reportedFrames[frameUrl]) {
+              var rect = frame.getBoundingClientRect();
+              var playerSized = rect.width >= 240 && rect.height >= 135;
+              var playerHint = /player|embed|video|stream|watch/i.test(frameUrl);
+              if (frameOrigin !== location.origin && (playerSized || playerHint) &&
+                  !reportedFrames[frameUrl]) {
                 reportedFrames[frameUrl] = true;
                 WebCastChannel.postMessage('WEBCAST_EMBEDDED_PLAYER:' + frameUrl);
               }

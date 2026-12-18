@@ -131,7 +131,7 @@ class MediaListScreen extends StatelessWidget {
                 Icon(Icons.info_outline),
                 SizedBox(width: 10),
                 Expanded(child: Text(
-                  'Um player protegido ou baseado em segmentos (por exemplo, YouTube) foi detectado. O endereço interno não é um arquivo MP4/HLS público e não pode ser enviado diretamente pelo player local. É necessária integração com o receptor oficial do serviço.',
+                  'Um player foi detectado, mas a fonte não está disponível como URL direta. Isso pode ocorrer com blob/MSE, players incorporados em outros domínios ou streams sem extensão/MIME identificável. A detecção não garante que a mídia possa ser transmitida; é necessário obter uma fonte exportável e compatível com o receptor.',
                 )),
               ]),
             ),
@@ -141,7 +141,7 @@ class MediaListScreen extends StatelessWidget {
         ? Center(child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(protectedMediaDetected
-                ? 'Player detectado, mas sem URL de mídia direta exportável.'
+                ? 'Player em execução detectado, mas sem URL de mídia direta exportável. O WebCast Pro ainda não conseguiu obter uma fonte que possa ser enviada à TV.'
                 : 'Nenhuma mídia direta detectada nesta página. Alguns sites usam DRM, blob ou segmentos protegidos.'),
           ))
         : ListView.builder(itemCount: items.length, itemBuilder: (context, index) {
