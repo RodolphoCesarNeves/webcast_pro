@@ -43,15 +43,16 @@ class DlnaAdapter implements TvCastDriver {
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&apos;');
 
-  static String buildDidlMetadata(Uri media, {String? title}) {
+  static String buildDidlMetadata(Uri media, {String? title, String? mimeType}) {
     final path = media.path.toLowerCase();
-    final mime = path.endsWith('.m3u8')
-        ? 'application/vnd.apple.mpegurl'
-        : path.endsWith('.mpd')
-            ? 'application/dash+xml'
-            : path.endsWith('.webm')
-                ? 'video/webm'
-                : 'video/mp4';
+    final mime = mimeType?.split(';').first.trim().toLowerCase() ??
+        (path.endsWith('.m3u8')
+            ? 'application/vnd.apple.mpegurl'
+            : path.endsWith('.mpd')
+                ? 'application/dash+xml'
+                : path.endsWith('.webm')
+                    ? 'video/webm'
+                    : 'video/mp4');
     final safeTitle = _xmlEscape(
       title?.trim().isNotEmpty == true ? title!.trim() : 'WebCast Pro',
     );
@@ -86,7 +87,7 @@ class DlnaAdapter implements TvCastDriver {
     return control;
   }
 
-  Future<void> _soap(CastDevice device, String action, String arguments) async {
+  Future<String> _soap(CastDevice device, String action, String arguments) async {
     final url = await _controlUrl(device);
     final body = '<?xml version="1.0" encoding="utf-8"?>'
         '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
@@ -98,9 +99,25 @@ class DlnaAdapter implements TvCastDriver {
       'Content-Type': 'text/xml; charset="utf-8"',
       'SOAPAction': '"urn:schemas-upnp-org:service:AVTransport:1#$action"',
     }, body: body).timeout(const Duration(seconds: 10));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw http.ClientException('DLNA $action respondeu HTTP ${response.statusCode}');
+    if (response.statusCode < 200 || response.statusCode >= 300 ||
+        RegExp(r'<(?:\\w+:)?Fault\\b', caseSensitive: false).hasMatch(response.body)) {
+      throw http.ClientException('DLNA $action falhou (HTTP ${response.statusCode}): ${response.body.substring(0, response.body.length.clamp(0, 500))}');
     }
+    return response.body;
+  }
+
+  static String? parseTransportState(String xml) {
+    return RegExp(r'<(?:\\w+:)?CurrentTransportState[^>]*>(.*?)</(?:\\w+:)?CurrentTransportState>', caseSensitive: false, dotAll: true)
+        .firstMatch(xml)?.group(1)?.trim().toUpperCase();
+  }
+
+  Future<String> getTransportState(CastDevice device) async {
+    final response = await _soap(device, 'GetTransportInfo', '');
+    final state = parseTransportState(response);
+    if (state == null || state.isEmpty) {
+      throw StateError('A TV não retornou o estado do transporte DLNA.');
+    }
+    return state;
   }
 
   @override
@@ -109,15 +126,25 @@ class DlnaAdapter implements TvCastDriver {
   }
 
   @override
-  Future<void> play(CastDevice device, Uri media, {String? title}) async {
+  Future<void> play(CastDevice device, Uri media, {String? title, String? mimeType}) async {
     if (!const ['http', 'https'].contains(media.scheme) || media.host.isEmpty) {
       throw ArgumentError.value(media, 'media', 'A mídia precisa usar HTTP ou HTTPS.');
     }
     final escaped = _xmlEscape(media.toString());
-    final metadata = _xmlEscape(buildDidlMetadata(media, title: title));
+    final metadata = _xmlEscape(buildDidlMetadata(media, title: title, mimeType: mimeType));
     await _soap(device, 'SetAVTransportURI',
         '<CurrentURI>$escaped</CurrentURI><CurrentURIMetaData>$metadata</CurrentURIMetaData>');
     await _soap(device, 'Play', '<Speed>1</Speed>');
+    // SOAP 200 only confirms command acceptance. Confirm the renderer state
+    // before reporting a successful transmission to the user.
+    String? state;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      state = await getTransportState(device);
+      if (state == 'PLAYING' || state == 'TRANSITIONING') return;
+      if (state == 'NO_MEDIA_PRESENT' || state == 'STOPPED') continue;
+    }
+    throw StateError('A TV aceitou os comandos DLNA, mas não confirmou reprodução (estado: ${state ?? 'desconhecido'}). Verifique se o formato/URL é compatível com o MediaRenderer.');
   }
 
   @override
