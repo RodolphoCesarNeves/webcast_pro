@@ -53,6 +53,23 @@ jobs:
               cp "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" android/app/src/main/res/drawable/ic_webcast_tv.xml
             fi
           fi
+      - name: Preinstall Android NDK with retry
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          NDK_VERSION="28.2.13676358"
+          for attempt in 1 2 3; do
+            rm -rf "$SDK_ROOT/ndk/$NDK_VERSION"
+            if yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "NDK installation failed after $attempt attempts" >&2
+              exit 1
+            fi
+            sleep $((attempt * 15))
+          done
       - name: Resolve dependencies
         run: flutter pub get
       - name: Static analysis
