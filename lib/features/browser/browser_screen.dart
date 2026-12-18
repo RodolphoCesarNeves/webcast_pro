@@ -27,6 +27,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _canGoForward = false;
   bool _popupBlocking = true;
   String? _allowedSiteHost;
+  String? _userApprovedNavigationUrl;
   bool _protectedMediaDetected = false;
   String? _webError;
 
@@ -38,7 +39,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF0D1118))
       ..addJavaScriptChannel('WebCastChannel',
-          onMessageReceived: (message) => _capture(message.message))
+          onMessageReceived: (message) => _handleWebCastMessage(message.message))
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (url) {
           _allowedSiteHost ??= BrowserNavigationPolicy.siteBoundary(Uri.parse(url).host);
@@ -71,6 +72,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (_popupBlocking && BrowserNavigationPolicy.isBlockedAdUrl(request.url)) {
             return NavigationDecision.prevent;
           }
+          final requestedUrl = Uri.tryParse(request.url)?.toString();
+          if (request.isMainFrame && requestedUrl != null && requestedUrl == _userApprovedNavigationUrl) {
+            _userApprovedNavigationUrl = null;
+            _allowedSiteHost = BrowserNavigationPolicy.siteBoundary(Uri.parse(requestedUrl).host);
+            return NavigationDecision.navigate;
+          }
           if (_popupBlocking && request.isMainFrame &&
               !BrowserNavigationPolicy.staysWithinSite(request.url, _allowedSiteHost)) {
             _showMessage('Navegação bloqueada: link fora do domínio permitido. Digite outro endereço manualmente para trocar de site.');
@@ -82,6 +89,18 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ..loadRequest(Uri.parse('https://www.google.com'));
   }
 
+
+  void _handleWebCastMessage(String message) {
+    const prefix = 'WEBCAST_USER_NAVIGATION:';
+    if (message.startsWith(prefix)) {
+      final uri = BrowserNavigationPolicy.normalizeAddress(message.substring(prefix.length));
+      if (uri == null) return;
+      _userApprovedNavigationUrl = uri.toString();
+      _web.loadRequest(uri);
+      return;
+    }
+    _capture(message);
+  }
 
   void _capture(String url) {
     if (url.startsWith('WEBCAST_PROTECTED_MEDIA:')) {
@@ -192,6 +211,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           scanFrames(document);
           scanPerformanceResources();
         }).observe(document.documentElement, {childList:true, subtree:true});
+        window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
         window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
         ['play','loadedmetadata','canplay'].forEach(function(name) {
           document.addEventListener(name, function(e) {
