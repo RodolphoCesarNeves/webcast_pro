@@ -101,7 +101,7 @@ class DlnaAdapter implements TvCastDriver {
     }, body: body).timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300 ||
         RegExp(r'<(?:\\w+:)?Fault\\b', caseSensitive: false).hasMatch(response.body)) {
-      throw http.ClientException('DLNA $action falhou (HTTP ${response.statusCode}): ${response.body.substring(0, response.body.length.clamp(0, 500))}');
+      throw http.ClientException('DLNA $action falhou (HTTP ${response.statusCode}): ${response.body.substring(0, response.body.length > 500 ? 500 : response.body.length)}');
     }
     return response.body;
   }
