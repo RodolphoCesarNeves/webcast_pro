@@ -282,23 +282,27 @@ class _BrowserScreenState extends State<BrowserScreen> {
               var count = 0;
               var totalBytes = 0;
               var originalAppend = sourceBuffer.appendBuffer;
-              sourceBuffer.appendBuffer = function(data) {
-                var bytes = 0;
-                try {
-                  if (data instanceof ArrayBuffer) bytes = data.byteLength;
-                  else if (ArrayBuffer.isView(data)) bytes = data.byteLength;
-                } catch(e) {}
-                count++;
-                totalBytes += bytes;
-                try {
-                  WebCastChannel.postMessage('WEBCAST_MSE_BUFFER:' +
-                    encodeURIComponent(JSON.stringify({
-                      id: id, mime: String(mimeType || ''),
-                      count: count, lastBytes: bytes, totalBytes: totalBytes
-                    })));
-                } catch(e) {}
-                return originalAppend.apply(this, arguments);
-              };
+              try {
+                sourceBuffer.appendBuffer = function(data) {
+                  var bytes = 0;
+                  try {
+                    if (data instanceof ArrayBuffer) bytes = data.byteLength;
+                    else if (ArrayBuffer.isView(data)) bytes = data.byteLength;
+                  } catch(e) {}
+                  count++;
+                  totalBytes += bytes;
+                  try {
+                    WebCastChannel.postMessage('WEBCAST_MSE_BUFFER:' +
+                      encodeURIComponent(JSON.stringify({
+                        id: id, mime: String(mimeType || ''),
+                        count: count, lastBytes: bytes, totalBytes: totalBytes
+                      })));
+                  } catch(e) {}
+                  return originalAppend.apply(this, arguments);
+                };
+              } catch(e) {
+                // Instrumentation must never prevent the site's player from working.
+              }
               return sourceBuffer;
             };
           } catch(e) {}
