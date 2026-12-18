@@ -46,7 +46,7 @@ class MediaSniffer {
     if (lastSegment.isNotEmpty) {
       try {
         fallbackTitle = Uri.decodeComponent(lastSegment);
-      } on FormatException {
+      } on ArgumentError {
         fallbackTitle = lastSegment;
       }
     }
