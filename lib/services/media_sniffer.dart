@@ -3,13 +3,31 @@ import '../domain/media_item.dart';
 class MediaSniffer {
   static const extensions = ['.mp4', '.m3u8', '.mpd', '.webm', '.m4v', '.mov'];
 
+  String _extensionInUrl(String rawUrl) {
+    var candidate = rawUrl.toLowerCase();
+    for (var pass = 0; pass < 3; pass++) {
+      for (final extension in extensions) {
+        if (candidate.contains(extension)) return extension;
+      }
+      try {
+        final decoded = Uri.decodeComponent(candidate);
+        if (decoded == candidate) break;
+        candidate = decoded;
+      } on FormatException {
+        break;
+      }
+    }
+    return '';
+  }
+
   MediaItem? parse(
     String rawUrl, {
     String? pageUrl,
     String? title,
     String? mimeType,
   }) {
-    final uri = Uri.tryParse(rawUrl.trim());
+    final value = rawUrl.trim();
+    final uri = Uri.tryParse(value);
     if (uri == null ||
         !uri.hasScheme ||
         !const ['http', 'https'].contains(uri.scheme.toLowerCase()) ||
@@ -18,27 +36,27 @@ class MediaSniffer {
       return null;
     }
 
-    final path = uri.path.toLowerCase();
-    final extension = extensions.firstWhere(
-      (item) => path.endsWith(item),
-      orElse: () => '',
-    );
+    // Some providers wrap the real media URL in query parameters or append
+    // routing suffixes. Inspect the complete URL, including decoded layers.
+    final extension = _extensionInUrl(value);
     final normalizedMime = mimeType?.split(';').first.trim().toLowerCase();
-    final kind = switch (extension) {
+    final mimeKind = switch (normalizedMime) {
+      'application/vnd.apple.mpegurl' ||
+      'application/x-mpegurl' ||
+      'audio/mpegurl' => 'HLS',
+      'application/dash+xml' => 'DASH',
+      'video/webm' => 'WebM',
+      'video/mp4' || 'video/x-m4v' || 'video/quicktime' => 'MP4',
+      _ => '',
+    };
+    final extensionKind = switch (extension) {
       '.m3u8' => 'HLS',
       '.mpd' => 'DASH',
       '.webm' => 'WebM',
       '.mp4' || '.m4v' || '.mov' => 'MP4',
-      _ => switch (normalizedMime) {
-          'application/vnd.apple.mpegurl' ||
-          'application/x-mpegurl' ||
-          'audio/mpegurl' => 'HLS',
-          'application/dash+xml' => 'DASH',
-          'video/webm' => 'WebM',
-          'video/mp4' || 'video/x-m4v' || 'video/quicktime' => 'MP4',
-          _ => '',
-        },
+      _ => '',
     };
+    final kind = mimeKind.isNotEmpty ? mimeKind : extensionKind;
     if (kind.isEmpty) return null;
 
     final lastSegment = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
