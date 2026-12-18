@@ -17,10 +17,12 @@ class MediaListScreen extends StatelessWidget {
   final bool protectedMediaDetected;
 
   Future<void> _openPreferredPlayback(BuildContext context, MediaItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     final sender = GoogleCastSenderAdapter();
     final uri = Uri.tryParse(item.url);
     if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(content: Text('Este vídeo não possui uma URL HTTP/HTTPS direta para transmissão.')),
       );
       return;
@@ -40,7 +42,7 @@ class MediaListScreen extends StatelessWidget {
       }
       return;
     }
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
+    await navigator.push(MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
       media: uri,
       title: item.title,
       contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
