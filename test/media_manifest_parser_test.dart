@@ -86,13 +86,13 @@ segment-002.ts
 <MPD xmlns="urn:mpeg:dash:schema:mpd:2011">
   <Period><BaseURL>period-assets/</BaseURL>
     <AdaptationSet mimeType="video/mp4">
-      <Representation id="video" bandwidth="900000" height="720"/>
+      <Representation id="video" bandwidth="900000" height="720"><BaseURL>video.m4v</BaseURL></Representation>
     </AdaptationSet>
   </Period>
 </MPD>
 ''', Uri.parse('https://cdn.example/content/manifest.mpd'));
       expect(variants, hasLength(1));
-      expect(variants.single.url.toString(), 'https://cdn.example/content/period-assets/');
+      expect(variants.single.url.toString(), 'https://cdn.example/content/period-assets/video.m4v');
     });
 
     test('returns empty when MPD has no representations', () {
