@@ -82,10 +82,14 @@ class MediaBridgeCaptureStore {
   }
 
   Future<bool> accept(MediaBridgeChunk chunk) async {
-    if (_closed || chunk.bytes.length > MediaBridgeChunk.maxChunkBytes) return false;
+    if (_closed || chunk.bytes.length > MediaBridgeChunk.maxChunkBytes) {
+      return false;
+    }
     final append = _nextAppend[chunk.bufferId] ?? 0;
     final expectedChunk = _nextChunk[chunk.bufferId] ?? 0;
-    if (chunk.appendId != append || chunk.chunkIndex != expectedChunk) return false;
+    if (chunk.appendId != append || chunk.chunkIndex != expectedChunk) {
+      return false;
+    }
     final knownCount = _currentChunkCount[chunk.bufferId];
     if (knownCount != null && knownCount != chunk.chunkCount) return false;
     if (_totalBytes + chunk.bytes.length > maxTotalBytes) return false;
@@ -97,7 +101,8 @@ class MediaBridgeCaptureStore {
     );
     sink.add(chunk.bytes);
     _totalBytes += chunk.bytes.length;
-    _trackBytes[chunk.bufferId] = (_trackBytes[chunk.bufferId] ?? 0) + chunk.bytes.length;
+    _trackBytes[chunk.bufferId] =
+        (_trackBytes[chunk.bufferId] ?? 0) + chunk.bytes.length;
 
     final next = expectedChunk + 1;
     if (next == chunk.chunkCount) {
