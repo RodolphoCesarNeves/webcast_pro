@@ -36,6 +36,20 @@ class BrowserNavigationPolicy {
     return uri;
   }
 
+  /// Allows a cross-origin main-frame navigation only when it is an HTTPS
+  /// direct-media URL. Signed query parameters are preserved by the caller.
+  static bool isDirectMediaUrl(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    final path = uri.path.toLowerCase();
+    return const ['.mp4', '.m3u8', '.mpd'].any(path.endsWith);
+  }
+
   static String siteBoundary(String host) =>
       host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
 

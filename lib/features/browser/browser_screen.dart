@@ -48,8 +48,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
           _allowedSiteHost ??= BrowserNavigationPolicy.siteBoundary(Uri.parse(url).host);
           _address.text = url;
           _webError = null;
-          _media.clear();
-          _protectedMediaDetected = false;
+          // Keep the media candidate when a CDN URL is opened as a top-level
+          // navigation; otherwise the page-start callback would erase the
+          // item captured by onNavigationRequest immediately before playback.
+          if (!BrowserNavigationPolicy.isDirectMediaUrl(url)) {
+            _media.clear();
+            _protectedMediaDetected = false;
+          }
           _capture(url);
           if (mounted) setState(() => _loading = true);
         },
@@ -82,7 +87,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
             return NavigationDecision.navigate;
           }
           if (_popupBlocking && request.isMainFrame &&
-              !BrowserNavigationPolicy.staysWithinSite(request.url, _allowedSiteHost)) {
+              !BrowserNavigationPolicy.staysWithinSite(request.url, _allowedSiteHost) &&
+              !BrowserNavigationPolicy.isDirectMediaUrl(request.url)) {
             _showMessage('Navegação bloqueada: link fora do domínio permitido. Digite outro endereço manualmente para trocar de site.');
             return NavigationDecision.prevent;
           }
