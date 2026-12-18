@@ -5,6 +5,7 @@ import '../../data/app_database.dart';
 import '../../domain/media_item.dart';
 import '../../services/media_sniffer.dart';
 import '../../services/media_manifest_capture.dart';
+import '../../services/media_bridge_diagnostics.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
@@ -24,6 +25,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final _sniffer = MediaSniffer();
   final _manifestCapture = MediaManifestCapture();
   final List<MediaItem> _media = [];
+  final Map<int, MediaBridgeBufferInfo> _mseBuffers = {};
   bool _desktop = false;
   bool _loading = true;
   bool _canGoBack = false;
@@ -106,6 +108,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
 
   void _handleWebCastMessage(String message) {
+    final mseInfo = MediaBridgeBufferInfo.tryParseMessage(message);
+    if (mseInfo != null) {
+      if (mounted) setState(() => _mseBuffers[mseInfo.bufferId] = mseInfo);
+      return;
+    }
     const prefix = 'WEBCAST_USER_NAVIGATION:';
     if (message.startsWith(prefix)) {
       final current = Uri.tryParse(_address.text);
@@ -260,6 +267,42 @@ class _BrowserScreenState extends State<BrowserScreen> {
         window.__webcastSnifferInstalled = true;
         var seen = Object.create(null);
         var seenCount = 0;
+        // Observe Media Source Extensions without changing the media payload.
+        // This gives the native side trustworthy codec/fragment diagnostics.
+        function installMseObserver() {
+          try {
+            if (!window.MediaSource || window.__webcastMseObserverInstalled) return;
+            window.__webcastMseObserverInstalled = true;
+            var originalAdd = MediaSource.prototype.addSourceBuffer;
+            var nextBufferId = 0;
+            MediaSource.prototype.addSourceBuffer = function(mimeType) {
+              var sourceBuffer = originalAdd.apply(this, arguments);
+              var id = nextBufferId++;
+              var count = 0;
+              var totalBytes = 0;
+              var originalAppend = sourceBuffer.appendBuffer;
+              sourceBuffer.appendBuffer = function(data) {
+                var bytes = 0;
+                try {
+                  if (data instanceof ArrayBuffer) bytes = data.byteLength;
+                  else if (ArrayBuffer.isView(data)) bytes = data.byteLength;
+                } catch(e) {}
+                count++;
+                totalBytes += bytes;
+                try {
+                  WebCastChannel.postMessage('WEBCAST_MSE_BUFFER:' +
+                    encodeURIComponent(JSON.stringify({
+                      id: id, mime: String(mimeType || ''),
+                      count: count, lastBytes: bytes, totalBytes: totalBytes
+                    })));
+                } catch(e) {}
+                return originalAppend.apply(this, arguments);
+              };
+              return sourceBuffer;
+            };
+          } catch(e) {}
+        }
+        installMseObserver();
         function report(u, mime, title) {
           try {
             if (!u || typeof u !== 'string') return;
@@ -646,7 +689,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             padding: EdgeInsets.zero,
             tooltip: 'Vídeos detectados',
             icon: Icon(Icons.play_circle_fill, color: (_media.isNotEmpty || _protectedMediaDetected) ? const Color(0xFFFFC928) : Colors.white38),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media, protectedMediaDetected: _protectedMediaDetected))),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media, protectedMediaDetected: _protectedMediaDetected, bridgeDiagnostics: _mseBuffers.values.map((item) => item.summary).toList()))),
           ),
           ValueListenableBuilder<String?>(
             valueListenable: TvConnectionStatus.activeDevice,
@@ -669,7 +712,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   padding: EdgeInsets.zero,
                   icon: Icon(Icons.cast, color: connected ? Colors.green : null),
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _media.isNotEmpty
-                    ? MediaListScreen(items: List<MediaItem>.unmodifiable(_media), protectedMediaDetected: _protectedMediaDetected)
+                    ? MediaListScreen(items: List<MediaItem>.unmodifiable(_media), protectedMediaDetected: _protectedMediaDetected, bridgeDiagnostics: _mseBuffers.values.map((item) => item.summary).toList())
                     : const DevicesScreen())),
                 );
               },
