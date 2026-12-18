@@ -27,6 +27,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _canGoForward = false;
   bool _popupBlocking = true;
   String? _allowedSiteHost;
+  String? _userApprovedNavigationUrl;
   bool _protectedMediaDetected = false;
   String? _webError;
 
@@ -38,7 +39,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF0D1118))
       ..addJavaScriptChannel('WebCastChannel',
-          onMessageReceived: (message) => _capture(message.message))
+          onMessageReceived: (message) => _handleWebCastMessage(message.message))
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (url) {
           _allowedSiteHost ??= BrowserNavigationPolicy.siteBoundary(Uri.parse(url).host);
@@ -71,6 +72,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (_popupBlocking && BrowserNavigationPolicy.isBlockedAdUrl(request.url)) {
             return NavigationDecision.prevent;
           }
+          final requestedUrl = Uri.tryParse(request.url)?.toString();
+          if (request.isMainFrame && requestedUrl != null && requestedUrl == _userApprovedNavigationUrl) {
+            _userApprovedNavigationUrl = null;
+            _allowedSiteHost = BrowserNavigationPolicy.siteBoundary(Uri.parse(requestedUrl).host);
+            return NavigationDecision.navigate;
+          }
           if (_popupBlocking && request.isMainFrame &&
               !BrowserNavigationPolicy.staysWithinSite(request.url, _allowedSiteHost)) {
             _showMessage('Navegação bloqueada: link fora do domínio permitido. Digite outro endereço manualmente para trocar de site.');
@@ -82,6 +89,18 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ..loadRequest(Uri.parse('https://www.google.com'));
   }
 
+
+  void _handleWebCastMessage(String message) {
+    const prefix = 'WEBCAST_USER_NAVIGATION:';
+    if (message.startsWith(prefix)) {
+      final uri = BrowserNavigationPolicy.normalizeAddress(message.substring(prefix.length));
+      if (uri == null) return;
+      _userApprovedNavigationUrl = uri.toString();
+      _web.loadRequest(uri);
+      return;
+    }
+    _capture(message);
+  }
 
   void _capture(String url) {
     if (url.startsWith('WEBCAST_PROTECTED_MEDIA:')) {
@@ -112,8 +131,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
         window.__webcastPopupBlocker = true;
         window.open = function() { return null; };
         document.addEventListener('click', function(event) {
-          var link = event.target && event.target.closest ? event.target.closest('a[target="_blank"]') : null;
-          if (link) event.preventDefault();
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+          if (!link || link.hasAttribute('download')) return;
+          var href = link.href || '';
+          if (!/^https?:\\/\\//i.test(href)) return;
+          event.preventDefault();
+          try { WebCastChannel.postMessage('WEBCAST_USER_NAVIGATION:' + href); } catch(e) {}
         }, true);
         document.addEventListener('submit', function(event) {
           var form = event.target;
@@ -144,6 +168,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
           });
         }
         scan(document);
+        function scanFrames(root) {
+          if (!root || !root.querySelectorAll) return;
+          root.querySelectorAll('iframe').forEach(function(frame) {
+            try { var doc = frame.contentDocument; if (doc) { scan(doc); scanFrames(doc); } }
+            catch(e) { /* Cross-origin frames are not inspected. */ }
+          });
+        }
+        function scanPerformanceResources() {
+          try { performance.getEntriesByType('resource').forEach(function(entry) { report(entry.name); }); }
+          catch(e) {}
+        }
         function detectProtectedPlayers() {
           var videos = document.querySelectorAll('video');
           videos.forEach(function(video) {
@@ -155,10 +190,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
           document.querySelectorAll('iframe').forEach(function(frame) {
             if (frame.src && /youtube\\.com|youtu\\.be/i.test(frame.src)) {
               try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:YouTube|' + frame.src); } catch(e) {}
+            } else if (frame.src && /player|embed|video|stream|watch/i.test(frame.src)) {
+              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:Embedded player|' + frame.src); } catch(e) {}
             }
           });
         }
         detectProtectedPlayers();
+        scanFrames(document);
+        scanPerformanceResources();
         new MutationObserver(function(records) {
           records.forEach(function(record) {
             record.addedNodes.forEach(function(node) {
@@ -171,7 +210,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
             });
           });
           detectProtectedPlayers();
+          scanFrames(document);
+          scanPerformanceResources();
         }).observe(document.documentElement, {childList:true, subtree:true});
+        window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
+        window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
         ['play','loadedmetadata','canplay'].forEach(function(name) {
           document.addEventListener(name, function(e) {
             if (e.target && e.target.tagName === 'VIDEO') {
@@ -335,7 +378,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
             padding: EdgeInsets.zero,
             tooltip: 'Vídeos detectados',
-            icon: Icon(Icons.play_circle_fill, color: _media.isEmpty ? Colors.white38 : const Color(0xFFFFC928)),
+            icon: Icon(Icons.play_circle_fill, color: (_media.isNotEmpty || _protectedMediaDetected) ? const Color(0xFFFFC928) : Colors.white38),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media, protectedMediaDetected: _protectedMediaDetected))),
           ),
           StreamBuilder<dynamic>(
