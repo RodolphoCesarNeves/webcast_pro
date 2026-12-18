@@ -228,7 +228,14 @@ class _DevicesScreenState extends State<DevicesScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Dispositivos na rede'), actions: [
-      IconButton(tooltip: 'Google Cast', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GoogleCastPickerScreen())), icon: const Icon(Icons.cast)),
+      IconButton(
+        tooltip: 'Transmitir via Google Cast',
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
+          media: widget.mediaUri,
+          title: widget.mediaTitle,
+        ))),
+        icon: const Icon(Icons.cast),
+      ),
       IconButton(onPressed: _loading ? null : _scan, icon: const Icon(Icons.refresh)),
     ]),
     body: _loading

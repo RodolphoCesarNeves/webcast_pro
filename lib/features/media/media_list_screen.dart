@@ -4,6 +4,7 @@ import '../../domain/media_item.dart';
 import '../devices/devices_screen.dart';
 import '../devices/google_cast_picker_screen.dart';
 import '../player/player_screen.dart';
+import '../../services/drivers/google_cast_sender_adapter.dart';
 
 class MediaListScreen extends StatelessWidget {
   const MediaListScreen({
@@ -14,6 +15,40 @@ class MediaListScreen extends StatelessWidget {
 
   final List<MediaItem> items;
   final bool protectedMediaDetected;
+
+  Future<void> _openPreferredPlayback(BuildContext context, MediaItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final sender = GoogleCastSenderAdapter();
+    final uri = Uri.tryParse(item.url);
+    if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Este vídeo não possui uma URL HTTP/HTTPS direta para transmissão.')),
+      );
+      return;
+    }
+    if (sender.isConnected) {
+      try {
+        await sender.play(uri, title: item.title,
+          contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
+              : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null);
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Reprodução enviada para a TV conectada.')),
+        );
+      } catch (error) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Não foi possível enviar para a TV: $error. Use “Assistir no celular” para reprodução local.')),
+        );
+      }
+      return;
+    }
+    await navigator.push(MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
+      media: uri,
+      title: item.title,
+      contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
+          : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null,
+    )));
+  }
 
   void _showCastStatus(BuildContext context) {
     showDialog<void>(
@@ -121,7 +156,7 @@ class MediaListScreen extends StatelessWidget {
                 PopupMenuItem(value: 'copy', child: Text('Copiar link')),
               ],
             ),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(item: item))),
+            onTap: () => _openPreferredPlayback(context, item),
           );
         })),
     ]),

@@ -20,6 +20,21 @@ void main() {
     });
   });
 
+  group('BrowserNavigationPolicy site boundary', () {
+    test('allows the same host and its subdomains', () {
+      expect(BrowserNavigationPolicy.staysWithinSite('https://futemax.academy/video', 'futemax.academy'), isTrue);
+      expect(BrowserNavigationPolicy.staysWithinSite('https://cdn.futemax.academy/video.mp4', 'futemax.academy'), isTrue);
+      expect(BrowserNavigationPolicy.staysWithinSite('https://www.futemax.academy/', 'www.futemax.academy'), isTrue);
+    });
+    test('blocks unrelated and deceptive suffix domains', () {
+      expect(BrowserNavigationPolicy.staysWithinSite('https://melbet-9820.pro/register', 'futemax.academy'), isFalse);
+      expect(BrowserNavigationPolicy.staysWithinSite('https://futemax.academy.evil.test/', 'futemax.academy'), isFalse);
+    });
+    test('allows manual navigation when no site boundary is active', () {
+      expect(BrowserNavigationPolicy.staysWithinSite('https://example.org/', null), isTrue);
+    });
+  });
+
   group('BrowserNavigationPolicy.isBlockedAdUrl', () {
     test('blocks a known pop-up advertising host', () {
       expect(BrowserNavigationPolicy.isBlockedAdUrl('https://popads.net/ad'), isTrue);

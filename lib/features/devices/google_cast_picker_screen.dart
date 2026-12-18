@@ -29,6 +29,8 @@ class _GoogleCastPickerScreenState extends State<GoogleCastPickerScreen> {
     setState(() { _connecting = true; _error = null; });
     try {
       await _sender.connect(device);
+      await _sender.sessions.firstWhere((_) => _sender.isConnected)
+          .timeout(const Duration(seconds: 15));
       if (widget.media != null) {
         await _sender.play(widget.media!, title: widget.title, contentType: widget.contentType);
       }

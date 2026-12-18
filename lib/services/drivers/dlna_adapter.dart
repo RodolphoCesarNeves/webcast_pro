@@ -12,10 +12,10 @@ class DlnaAdapter implements TvCastDriver {
   String get id => 'dlna-upnp-avtransport';
 
   @override
-  bool supports(CastDevice device) =>
-      device.location != null ||
-      device.protocol.toLowerCase().contains('upnp') ||
-      device.protocol.toLowerCase().contains('dlna');
+  bool supports(CastDevice device) {
+    final protocol = device.protocol.toLowerCase();
+    return protocol.contains('upnp') || protocol.contains('dlna');
+  }
 
   static Uri? resolveAvTransportControlUrl(Uri descriptionUrl, String xml) {
     final services = RegExp(r'<service\b[^>]*>(.*?)</service>',
@@ -80,7 +80,7 @@ class DlnaAdapter implements TvCastDriver {
     }
     final control = resolveAvTransportControlUrl(description, response.body);
     if (control == null) {
-      throw StateError('O dispositivo não anunciou o serviço UPnP AVTransport.');
+      throw StateError('Este dispositivo não anunciou UPnP AVTransport e não aceita transmissão DLNA. Se for Android TV/Google TV, tente Google Cast; se for uma TV antiga, confirme se o recurso DLNA/MediaRenderer está habilitado.');
     }
     _controlUrls[device.address] = control;
     return control;
