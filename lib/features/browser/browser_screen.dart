@@ -383,7 +383,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
             if (!frameUrl || frameUrl.indexOf('http') !== 0) return;
             try {
               var frameOrigin = new URL(frameUrl, location.href).origin;
-              if (frameOrigin !== location.origin && !reportedFrames[frameUrl]) {
+              var rect = frame.getBoundingClientRect();
+              var playerSized = rect.width >= 240 && rect.height >= 135;
+              var playerHint = /player|embed|video|stream|watch/i.test(frameUrl);
+              if (frameOrigin !== location.origin && (playerSized || playerHint) &&
+                  !reportedFrames[frameUrl]) {
                 reportedFrames[frameUrl] = true;
                 WebCastChannel.postMessage('WEBCAST_EMBEDDED_PLAYER:' + frameUrl);
               }
