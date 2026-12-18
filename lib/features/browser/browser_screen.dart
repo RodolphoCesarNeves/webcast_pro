@@ -6,6 +6,7 @@ import '../../domain/media_item.dart';
 import '../../services/media_sniffer.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
+import '../../services/drivers/google_cast_sender_adapter.dart';
 import '../media/media_list_screen.dart';
 import 'library_screen.dart';
 
@@ -25,6 +26,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _canGoBack = false;
   bool _canGoForward = false;
   bool _popupBlocking = true;
+  String? _allowedSiteHost;
   bool _protectedMediaDetected = false;
   String? _webError;
 
@@ -39,6 +41,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           onMessageReceived: (message) => _capture(message.message))
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (url) {
+          _allowedSiteHost ??= BrowserNavigationPolicy.siteBoundary(Uri.parse(url).host);
           _address.text = url;
           _webError = null;
           _media.clear();
@@ -66,6 +69,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
         onNavigationRequest: (request) {
           _capture(request.url);
           if (_popupBlocking && BrowserNavigationPolicy.isBlockedAdUrl(request.url)) {
+            return NavigationDecision.prevent;
+          }
+          if (_popupBlocking && request.isMainFrame &&
+              !BrowserNavigationPolicy.staysWithinSite(request.url, _allowedSiteHost)) {
+            _showMessage('Navegação bloqueada: link fora do domínio permitido. Digite outro endereço manualmente para trocar de site.');
             return NavigationDecision.prevent;
           }
           return NavigationDecision.navigate;
@@ -105,11 +113,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         window.open = function() { return null; };
         document.addEventListener('click', function(event) {
           var link = event.target && event.target.closest ? event.target.closest('a[target="_blank"]') : null;
-          if (link) {
-            event.preventDefault();
-            link.target = '_self';
-            if (link.href) window.location.href = link.href;
-          }
+          if (link) event.preventDefault();
         }, true);
         document.addEventListener('submit', function(event) {
           var form = event.target;
@@ -195,6 +199,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       return;
     }
     _address.text = uri.toString();
+    _allowedSiteHost = BrowserNavigationPolicy.siteBoundary(uri.host);
     FocusScope.of(context).unfocus();
     setState(() { _loading = true; _webError = null; });
     try {
@@ -333,7 +338,20 @@ class _BrowserScreenState extends State<BrowserScreen> {
             icon: Icon(Icons.play_circle_fill, color: _media.isEmpty ? Colors.white38 : const Color(0xFFFFC928)),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media, protectedMediaDetected: _protectedMediaDetected))),
           ),
-          IconButton(tooltip: 'Dispositivos', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 40, height: 40), padding: EdgeInsets.zero, icon: const Icon(Icons.cast), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen()))),
+          StreamBuilder<dynamic>(
+            stream: GoogleCastSenderAdapter().sessions,
+            builder: (context, snapshot) {
+              final connected = GoogleCastSenderAdapter().isConnected;
+              return IconButton(
+                tooltip: connected ? 'TV conectada — abrir dispositivos' : 'Conectar à TV',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                padding: EdgeInsets.zero,
+                icon: Icon(Icons.cast, color: connected ? Colors.green : null),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen())),
+              );
+            },
+          ),
           const Spacer(),
           Padding(padding: const EdgeInsets.only(right: 8), child: Icon(
             _popupBlocking ? Icons.shield : Icons.shield_outlined,
