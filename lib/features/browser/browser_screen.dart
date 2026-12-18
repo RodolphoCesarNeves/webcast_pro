@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../data/app_database.dart';
 import '../../domain/media_item.dart';
 import '../../services/media_sniffer.dart';
+import '../../services/media_manifest_capture.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
@@ -21,6 +22,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   late final WebViewController _web;
   final _address = TextEditingController(text: 'https://www.google.com');
   final _sniffer = MediaSniffer();
+  final _manifestCapture = MediaManifestCapture();
   final List<MediaItem> _media = [];
   bool _desktop = false;
   bool _loading = true;
@@ -115,6 +117,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _showMessage('Player incorporado detectado. Se estiver em outro domínio, o navegador não pode inspecionar seu conteúdo interno.');
       return;
     }
+    const manifestPrefix = 'WEBCAST_MANIFEST:';
+    if (message.startsWith(manifestPrefix)) {
+      final payload = message.substring(manifestPrefix.length);
+      final first = payload.indexOf('|');
+      final second = first < 0 ? -1 : payload.indexOf('|', first + 1);
+      if (first > 0 && second > first) {
+        final kind = payload.substring(0, first);
+        final url = payload.substring(first + 1, second);
+        try {
+          final source = Uri.decodeComponent(payload.substring(second + 1));
+          _captureManifest(kind, url, source);
+        } on FormatException {
+          // Ignore malformed manifest messages without interrupting browsing.
+        }
+      }
+      return;
+    }
     const mediaPrefix = 'WEBCAST_MEDIA_RESOURCE:';
     if (message.startsWith(mediaPrefix)) {
       final separator = message.indexOf('|', mediaPrefix.length);
@@ -124,6 +143,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
       return;
     }
     _capture(message);
+  }
+
+  void _captureManifest(String kind, String url, String source) {
+    final candidates = _manifestCapture.parse(
+      kind: kind,
+      url: url,
+      source: source,
+      pageUrl: _address.text,
+    );
+    if (!mounted || candidates.isEmpty) return;
+    final knownUrls = _media.map((item) => item.url).toSet();
+    final additions = candidates.where((item) => !knownUrls.contains(item.url)).toList();
+    if (additions.isNotEmpty) setState(() => _media.addAll(additions));
   }
 
   void _capture(String url, {String? mimeType}) {
@@ -227,6 +259,24 @@ class _BrowserScreenState extends State<BrowserScreen> {
           });
         }
         // Capture media manifests and files requested by fetch-based players (HLS.js/DASH.js).
+        function manifestKind(url, mime) {
+          var type = (mime || '').split(';')[0].trim().toLowerCase();
+          var path = '';
+          try { path = new URL(url, location.href).pathname.toLowerCase(); } catch(e) {}
+          if (type === 'application/vnd.apple.mpegurl' || type === 'application/x-mpegurl' ||
+              type === 'audio/mpegurl' || path.endsWith('.m3u8')) return 'HLS';
+          if (type === 'application/dash+xml' || path.endsWith('.mpd')) return 'DASH';
+          return '';
+        }
+        function reportManifest(url, mime, body) {
+          try {
+            var kind = manifestKind(url, mime);
+            if (!kind || typeof body !== 'string' || body.length === 0 || body.length > 131072) return;
+            var absolute = new URL(url, location.href);
+            if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:') return;
+            WebCastChannel.postMessage('WEBCAST_MANIFEST:' + kind + '|' + absolute.href + '|' + encodeURIComponent(body));
+          } catch(e) {}
+        }
         if (window.fetch && !window.__webcastFetchWrapped) {
           window.__webcastFetchWrapped = true;
           var originalFetch = window.fetch;
@@ -234,7 +284,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
             var requestUrl = typeof arguments[0] === 'string' ? arguments[0] :
               (arguments[0] && arguments[0].url) || '';
             return originalFetch.apply(this, arguments).then(function(response) {
-              try { report(response.url || requestUrl, response.headers.get('content-type') || ''); } catch(e) {}
+              var responseUrl = response.url || requestUrl;
+              var responseMime = '';
+              try {
+                responseMime = response.headers.get('content-type') || '';
+                report(responseUrl, responseMime);
+                if (manifestKind(responseUrl, responseMime)) {
+                  response.clone().text().then(function(body) {
+                    reportManifest(responseUrl, responseMime, body);
+                  }).catch(function() {});
+                }
+              } catch(e) {}
               return response;
             });
           };
@@ -249,7 +309,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
           };
           XMLHttpRequest.prototype.send = function() {
             this.addEventListener('load', function() {
-              try { report(this.responseURL || this.__webcastUrl, this.getResponseHeader('content-type') || ''); } catch(e) {}
+              try {
+                var responseUrl = this.responseURL || this.__webcastUrl;
+                var responseMime = this.getResponseHeader('content-type') || '';
+                report(responseUrl, responseMime);
+                if (manifestKind(responseUrl, responseMime)) {
+                  var body = typeof this.responseText === 'string' ? this.responseText : '';
+                  reportManifest(responseUrl, responseMime, body);
+                }
+              } catch(e) {}
             });
             return originalSend.apply(this, arguments);
           };

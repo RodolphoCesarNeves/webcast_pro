@@ -16,6 +16,17 @@ class MediaListScreen extends StatelessWidget {
   final List<MediaItem> items;
   final bool protectedMediaDetected;
 
+  String? _castContentType(MediaItem item) {
+    switch (item.kind.toUpperCase()) {
+      case 'HLS':
+        return 'application/x-mpegURL';
+      case 'DASH':
+        return item.mimeType ?? 'application/dash+xml';
+      default:
+        return item.mimeType;
+    }
+  }
+
   Future<void> _openPreferredPlayback(BuildContext context, MediaItem item) async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -30,8 +41,7 @@ class MediaListScreen extends StatelessWidget {
     if (sender.isConnected) {
       try {
         await sender.play(uri, title: item.title,
-          contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
-              : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null);
+          contentType: _castContentType(item));
         messenger.showSnackBar(
           const SnackBar(content: Text('Comando enviado ao receptor Cast. A reprodução ainda depende da confirmação da TV.')),
         );
@@ -45,8 +55,7 @@ class MediaListScreen extends StatelessWidget {
     await navigator.push(MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
       media: uri,
       title: item.title,
-      contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
-          : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null,
+      contentType: _castContentType(item),
     )));
   }
 
@@ -172,7 +181,7 @@ class MediaListScreen extends StatelessWidget {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
                       media: uri,
                       title: item.title,
-                      contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL' : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null,
+                      contentType: _castContentType(item),
                     )));
                   }
                 }
