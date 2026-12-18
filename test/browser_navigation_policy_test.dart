@@ -18,6 +18,14 @@ void main() {
       expect(BrowserNavigationPolicy.normalizeAddress('  '), isNull);
       expect(BrowserNavigationPolicy.normalizeAddress('file:///etc/passwd'), isNull);
     });
+    test('rejects URLs containing embedded credentials', () {
+      expect(BrowserNavigationPolicy.normalizeAddress(
+        'https://trusted.example@evil.test/video.mp4',
+      ), isNull);
+      expect(BrowserNavigationPolicy.normalizeAddress(
+        'https://user:password@example.com/',
+      ), isNull);
+    });
   });
 
   group('BrowserNavigationPolicy site boundary', () {
