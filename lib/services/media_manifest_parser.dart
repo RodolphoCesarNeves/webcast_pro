@@ -62,26 +62,49 @@ class MediaManifestParser {
   List<MediaStreamVariant> parseDash(String source, Uri manifestUri) {
     final document = XmlDocument.parse(source);
     final root = document.rootElement;
-    final rootBase = _childText(root, 'BaseURL');
-    final mpdBase = rootBase == null ? manifestUri : _resolve(manifestUri, rootBase) ?? manifestUri;
+    final rootBaseText = _childText(root, 'BaseURL');
+    final rootBase = rootBaseText == null
+        ? manifestUri
+        : _resolve(manifestUri, rootBaseText) ?? manifestUri;
     final variants = <MediaStreamVariant>[];
 
-    for (final adaptation in root.descendants.where((node) => node is XmlElement && node.name.local == 'AdaptationSet').cast<XmlElement>()) {
-      final adaptationMime = adaptation.getAttribute('mimeType');
-      final adaptationBase = _childText(adaptation, 'BaseURL');
-      final adaptationUri = adaptationBase == null ? mpdBase : _resolve(mpdBase, adaptationBase) ?? mpdBase;
-      for (final representation in adaptation.children.whereType<XmlElement>().where((element) => element.name.local == 'Representation')) {
-        final base = _childText(representation, 'BaseURL');
-        final uri = base == null ? adaptationUri : _resolve(adaptationUri, base);
-        if (uri == null) continue;
-        variants.add(MediaStreamVariant(
-          url: uri,
-          bandwidth: int.tryParse(representation.getAttribute('bandwidth') ?? ''),
-          width: int.tryParse(representation.getAttribute('width') ?? ''),
-          height: int.tryParse(representation.getAttribute('height') ?? ''),
-          codecs: representation.getAttribute('codecs') ?? adaptation.getAttribute('codecs'),
-          mimeType: representation.getAttribute('mimeType') ?? adaptationMime,
-        ));
+    for (final period in root.children.whereType<XmlElement>().where((element) => element.name.local == 'Period')) {
+      final periodBaseText = _childText(period, 'BaseURL');
+      final periodBase = periodBaseText == null
+          ? rootBase
+          : _resolve(rootBase, periodBaseText) ?? rootBase;
+      for (final adaptation in period.descendants
+          .where((node) => node is XmlElement && node.name.local == 'AdaptationSet')
+          .cast<XmlElement>()) {
+        final adaptationMime = adaptation.getAttribute('mimeType');
+        final adaptationBaseText = _childText(adaptation, 'BaseURL');
+        final adaptationBase = adaptationBaseText == null
+            ? periodBase
+            : _resolve(periodBase, adaptationBaseText) ?? periodBase;
+        for (final representation in adaptation.children
+            .whereType<XmlElement>()
+            .where((element) => element.name.local == 'Representation')) {
+          final representationBaseText = _childText(representation, 'BaseURL');
+          // Without an explicit BaseURL at any inheritance level, the MPD
+          // itself is not a playable representation. SegmentTemplate,
+          // SegmentList and SegmentBase need a DASH-capable receiver.
+          final hasInheritedBase = rootBaseText != null ||
+              periodBaseText != null ||
+              adaptationBaseText != null;
+          if (representationBaseText == null && !hasInheritedBase) continue;
+          final uri = representationBaseText == null
+              ? adaptationBase
+              : _resolve(adaptationBase, representationBaseText);
+          if (uri == null || uri == manifestUri) continue;
+          variants.add(MediaStreamVariant(
+            url: uri,
+            bandwidth: int.tryParse(representation.getAttribute('bandwidth') ?? ''),
+            width: int.tryParse(representation.getAttribute('width') ?? ''),
+            height: int.tryParse(representation.getAttribute('height') ?? ''),
+            codecs: representation.getAttribute('codecs') ?? adaptation.getAttribute('codecs'),
+            mimeType: representation.getAttribute('mimeType') ?? adaptationMime,
+          ));
+        }
       }
     }
     return variants;
