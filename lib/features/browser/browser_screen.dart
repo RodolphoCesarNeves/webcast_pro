@@ -82,7 +82,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
             return NavigationDecision.navigate;
           }
           if (_popupBlocking && request.isMainFrame &&
-              !BrowserNavigationPolicy.staysWithinSite(request.url, _allowedSiteHost)) {
+              !BrowserNavigationPolicy.staysWithinSite(request.url, _allowedSiteHost) &&
+              !BrowserNavigationPolicy.isDirectMediaUrl(request.url)) {
             _showMessage('Navegação bloqueada: link fora do domínio permitido. Digite outro endereço manualmente para trocar de site.');
             return NavigationDecision.prevent;
           }
