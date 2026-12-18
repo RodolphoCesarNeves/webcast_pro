@@ -219,9 +219,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
           document.querySelectorAll('iframe').forEach(function(frame) {
             if (frame.src && /youtube\\.com|youtu\\.be/i.test(frame.src)) {
               try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:YouTube|' + frame.src); } catch(e) {}
-            } else if (frame.src && /player|embed|video|stream|watch/i.test(frame.src)) {
-              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:Embedded player|' + frame.src); } catch(e) {}
             }
+            // Generic embedded players are not proof of DRM or protected media.
+            // Cross-origin frames are inspected only when the browser permits it;
+            // otherwise wait for an actual video/blob signal instead of a false positive.
           });
         }
         detectProtectedPlayers();
