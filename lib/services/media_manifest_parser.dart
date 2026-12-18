@@ -90,7 +90,7 @@ class MediaManifestParser {
   Uri? _resolve(Uri base, String reference) {
     final value = reference.trim();
     if (value.isEmpty) return null;
-    final resolved = base.resolveUri(Uri.tryParse(value) ?? Uri());
+    final referenceUri = Uri.tryParse(value);\n    if (referenceUri == null) return null;\n    final resolved = base.resolveUri(referenceUri);
     if (!const ['http', 'https'].contains(resolved.scheme) || resolved.host.isEmpty) return null;
     return resolved;
   }
