@@ -3,12 +3,7 @@ import '../domain/media_item.dart';
 class MediaSniffer {
   static const extensions = ['.mp4', '.m3u8', '.mpd', '.webm', '.m4v', '.mov'];
 
-  MediaItem? parse(
-    String rawUrl, {
-    String? pageUrl,
-    String? title,
-    String? mimeType,
-  }) {
+  MediaItem? parse(String rawUrl, {String? pageUrl, String? title, String? mimeType}) {
     final uri = Uri.tryParse(rawUrl.trim());
     if (uri == null ||
         !uri.hasScheme ||
@@ -17,7 +12,6 @@ class MediaSniffer {
         uri.userInfo.isNotEmpty) {
       return null;
     }
-
     final path = uri.path.toLowerCase();
     final extension = extensions.firstWhere(
       (item) => path.endsWith(item),
@@ -30,9 +24,7 @@ class MediaSniffer {
       '.webm' => 'WebM',
       '.mp4' || '.m4v' || '.mov' => 'MP4',
       _ => switch (normalizedMime) {
-          'application/vnd.apple.mpegurl' ||
-          'application/x-mpegurl' ||
-          'audio/mpegurl' => 'HLS',
+          'application/vnd.apple.mpegurl' || 'application/x-mpegurl' || 'audio/mpegurl' => 'HLS',
           'application/dash+xml' => 'DASH',
           'video/webm' => 'WebM',
           'video/mp4' || 'video/x-m4v' || 'video/quicktime' => 'MP4',
@@ -40,11 +32,8 @@ class MediaSniffer {
         },
     };
     if (kind.isEmpty) return null;
-
     final lastSegment = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
-    final fallbackTitle = lastSegment.isEmpty
-        ? 'Vídeo detectado'
-        : Uri.decodeComponent(lastSegment);
+    final fallbackTitle = lastSegment.isEmpty ? 'Vídeo detectado' : Uri.decodeComponent(lastSegment);
     return MediaItem(
       url: uri.toString(),
       kind: kind,
