@@ -69,7 +69,7 @@ class BrowserNavigationPolicy {
   }
 
   static String siteBoundary(String host) =>
-      host.toLowerCase().replaceFirst(RegExp(r'^www\\.'), '');
+      host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
 
   static bool isGoogleDomain(String host) {
     var normalized = host.toLowerCase();
