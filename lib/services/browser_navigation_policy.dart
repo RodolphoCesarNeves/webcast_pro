@@ -36,8 +36,27 @@ class BrowserNavigationPolicy {
     return uri;
   }
 
-  /// Allows a cross-origin main-frame navigation only when it is an HTTPS
-  /// direct-media URL. Signed query parameters are preserved by the caller.
+  /// Detects media indicators anywhere in the URL, not only at the end of
+  /// the path. This covers CDN wrappers, suffixes and encoded nested URLs.
+  static bool containsDirectMediaExtension(String rawUrl) {
+    var candidate = rawUrl.toLowerCase();
+    for (var pass = 0; pass < 3; pass++) {
+      if (const ['.mp4', '.m3u8', '.mpd'].any(candidate.contains)) {
+        return true;
+      }
+      try {
+        final decoded = Uri.decodeComponent(candidate);
+        if (decoded == candidate) break;
+        candidate = decoded;
+      } on FormatException {
+        break;
+      }
+    }
+    return false;
+  }
+
+  /// Allows cross-origin HTTPS navigation for URLs that indicate media.
+  /// The original URL (including signed query parameters) is never rewritten.
   static bool isDirectMediaUrl(String rawUrl) {
     final uri = Uri.tryParse(rawUrl);
     if (uri == null ||
@@ -46,12 +65,11 @@ class BrowserNavigationPolicy {
         uri.userInfo.isNotEmpty) {
       return false;
     }
-    final path = uri.path.toLowerCase();
-    return const ['.mp4', '.m3u8', '.mpd'].any(path.endsWith);
+    return containsDirectMediaExtension(rawUrl);
   }
 
   static String siteBoundary(String host) =>
-      host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+      host.toLowerCase().replaceFirst(RegExp(r'^www\\.'), '');
 
   static bool isGoogleDomain(String host) {
     var normalized = host.toLowerCase();
