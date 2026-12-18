@@ -285,27 +285,27 @@ class _BrowserScreenState extends State<BrowserScreen> {
           });
         }
         // Capture media manifests and files requested by fetch-based players (HLS.js/DASH.js).
+        function manifestKind(url, mime) {
+          var type = (mime || '').split(';')[0].trim().toLowerCase();
+          var path = '';
+          try { path = new URL(url, location.href).pathname.toLowerCase(); } catch(e) {}
+          if (type === 'application/vnd.apple.mpegurl' || type === 'application/x-mpegurl' ||
+              type === 'audio/mpegurl' || path.endsWith('.m3u8')) return 'HLS';
+          if (type === 'application/dash+xml' || path.endsWith('.mpd')) return 'DASH';
+          return '';
+        }
+        function reportManifest(url, mime, body) {
+          try {
+            var kind = manifestKind(url, mime);
+            if (!kind || typeof body !== 'string' || body.length === 0 || body.length > 131072) return;
+            var absolute = new URL(url, location.href);
+            if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:') return;
+            WebCastChannel.postMessage('WEBCAST_MANIFEST:' + kind + '|' + absolute.href + '|' + encodeURIComponent(body));
+          } catch(e) {}
+        }
         if (window.fetch && !window.__webcastFetchWrapped) {
           window.__webcastFetchWrapped = true;
           var originalFetch = window.fetch;
-          function manifestKind(url, mime) {
-            var type = (mime || '').split(';')[0].trim().toLowerCase();
-            var path = '';
-            try { path = new URL(url, location.href).pathname.toLowerCase(); } catch(e) {}
-            if (type === 'application/vnd.apple.mpegurl' || type === 'application/x-mpegurl' ||
-                type === 'audio/mpegurl' || path.endsWith('.m3u8')) return 'HLS';
-            if (type === 'application/dash+xml' || path.endsWith('.mpd')) return 'DASH';
-            return '';
-          }
-          function reportManifest(url, mime, body) {
-            try {
-              var kind = manifestKind(url, mime);
-              if (!kind || typeof body !== 'string' || body.length === 0 || body.length > 524288) return;
-              var absolute = new URL(url, location.href);
-              if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:') return;
-              WebCastChannel.postMessage('WEBCAST_MANIFEST:' + kind + '|' + absolute.href + '|' + encodeURIComponent(body));
-            } catch(e) {}
-          }
           window.fetch = function() {
             var requestUrl = typeof arguments[0] === 'string' ? arguments[0] :
               (arguments[0] && arguments[0].url) || '';
