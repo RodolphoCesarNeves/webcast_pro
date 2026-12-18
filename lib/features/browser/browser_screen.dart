@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../data/app_database.dart';
 import '../../domain/media_item.dart';
 import '../../services/media_sniffer.dart';
 import '../../services/media_manifest_capture.dart';
 import '../../services/media_bridge_diagnostics.dart';
+import '../../services/media_bridge_capture_store.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
@@ -26,6 +28,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final _manifestCapture = MediaManifestCapture();
   final List<MediaItem> _media = [];
   final Map<int, MediaBridgeBufferInfo> _mseBuffers = {};
+  late final Future<MediaBridgeCaptureStore> _bridgeStoreFuture;
+  Future<void> _bridgeWriteQueue = Future<void>.value();
   bool _desktop = false;
   bool _loading = true;
   bool _canGoBack = false;
@@ -40,6 +44,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void initState() {
     super.initState();
+    _bridgeStoreFuture = _createBridgeStore();
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF0D1118))
@@ -108,7 +113,29 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
 
+  Future<MediaBridgeCaptureStore> _createBridgeStore() async {
+    final temporaryDirectory = await getTemporaryDirectory();
+    final directory = Directory('${temporaryDirectory.path}/webcast_mse');
+    final store = MediaBridgeCaptureStore(directory: directory);
+    await store.initialize();
+    return store;
+  }
+
   void _handleWebCastMessage(String message) {
+    final chunk = MediaBridgeChunk.tryParseMessage(message);
+    if (chunk != null) {
+      // Serialize writes so chunks from each append operation reach disk in
+      // the same order in which the WebView bridge emitted them.
+      _bridgeWriteQueue = _bridgeWriteQueue.then((_) async {
+        try {
+          final store = await _bridgeStoreFuture;
+          await store.accept(chunk);
+        } catch (_) {
+          // A failed temporary write must never interrupt the web player.
+        }
+      });
+      return;
+    }
     final mseInfo = MediaBridgeBufferInfo.tryParseMessage(message);
     if (mseInfo != null) {
       if (mounted) setState(() => _mseBuffers[mseInfo.bufferId] = mseInfo);
@@ -281,6 +308,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               var id = nextBufferId++;
               var count = 0;
               var totalBytes = 0;
+              var appendId = 0;
               var originalAppend = sourceBuffer.appendBuffer;
               try {
                 sourceBuffer.appendBuffer = function(data) {
@@ -291,12 +319,38 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   } catch(e) {}
                   count++;
                   totalBytes += bytes;
+                  var currentAppendId = appendId++;
                   try {
                     WebCastChannel.postMessage('WEBCAST_MSE_BUFFER:' +
                       encodeURIComponent(JSON.stringify({
                         id: id, mime: String(mimeType || ''),
                         count: count, lastBytes: bytes, totalBytes: totalBytes
                       })));
+                  } catch(e) {}
+                  // Copy only bounded slices and stream them to Dart. Do not
+                  // retain complete media fragments in the JavaScript heap.
+                  try {
+                    if (bytes > 0 && bytes <= 128 * 1024 * 1024) {
+                      var view = data instanceof ArrayBuffer
+                        ? new Uint8Array(data)
+                        : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+                      var chunkSize = 24 * 1024;
+                      var chunkCount = Math.ceil(view.byteLength / chunkSize);
+                      for (var chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
+                        var slice = view.subarray(chunkIndex * chunkSize,
+                          Math.min((chunkIndex + 1) * chunkSize, view.byteLength));
+                        var binary = '';
+                        for (var offset = 0; offset < slice.length; offset++) {
+                          binary += String.fromCharCode(slice[offset]);
+                        }
+                        WebCastChannel.postMessage('WEBCAST_MSE_CHUNK:' +
+                          JSON.stringify({
+                            bufferId: id, appendId: currentAppendId,
+                            chunkIndex: chunkIndex, chunkCount: chunkCount,
+                            data: btoa(binary)
+                          }));
+                      }
+                    }
                   } catch(e) {}
                   return originalAppend.apply(this, arguments);
                 };
