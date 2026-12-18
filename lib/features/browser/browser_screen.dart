@@ -319,6 +319,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     if (data instanceof ArrayBuffer) bytes = data.byteLength;
                     else if (ArrayBuffer.isView(data)) bytes = data.byteLength;
                   } catch(e) {}
+                  // Let the browser validate and enqueue the append first. If it
+                  // throws (for example because the buffer is updating), do not
+                  // persist bytes that the site's player rejected.
+                  var result = originalAppend.apply(this, arguments);
                   count++;
                   totalBytes += bytes;
                   var currentAppendId = appendId++;
@@ -329,8 +333,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                         count: count, lastBytes: bytes, totalBytes: totalBytes
                       })));
                   } catch(e) {}
-                  // Copy only bounded slices and stream them to Dart. Do not
-                  // retain complete media fragments in the JavaScript heap.
+                  // Copy bounded slices only after appendBuffer accepts the data.
+                  // This avoids recording invalid appends as media fragments.
                   try {
                     if (bytes > 0 && bytes <= 128 * 1024 * 1024) {
                       var view = data instanceof ArrayBuffer
@@ -354,7 +358,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       }
                     }
                   } catch(e) {}
-                  return originalAppend.apply(this, arguments);
+                  return result;
                 };
               } catch(e) {
                 // Instrumentation must never prevent the site's player from working.
