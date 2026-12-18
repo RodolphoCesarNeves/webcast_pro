@@ -72,7 +72,7 @@ segment-002.ts
   <Period>
     <AdaptationSet mimeType="video/mp4">
       <Representation id="segmented" bandwidth="800000">
-        <SegmentTemplate media="chunk-$Number$.m4s" initialization="init.mp4"/>
+        <SegmentTemplate media="chunk-\$Number\$.m4s" initialization="init.mp4"/>
       </Representation>
     </AdaptationSet>
   </Period>
