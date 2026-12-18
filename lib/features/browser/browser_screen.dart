@@ -303,7 +303,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
             if (!window.MediaSource || window.__webcastMseObserverInstalled) return;
             window.__webcastMseObserverInstalled = true;
             var originalAdd = MediaSource.prototype.addSourceBuffer;
-            var nextBufferId = 0;
+            // Avoid collisions when the same browser screen navigates to a new page.
+            var nextBufferId = Math.floor(Math.random() * 1000000000);
             MediaSource.prototype.addSourceBuffer = function(mimeType) {
               var sourceBuffer = originalAdd.apply(this, arguments);
               var id = nextBufferId++;
@@ -667,6 +668,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       try {
         final store = await _bridgeStoreFuture;
         await store.close();
+        if (await store.directory.exists()) {
+          await store.directory.delete(recursive: true);
+        }
       } catch (_) {}
     });
     super.dispose();
