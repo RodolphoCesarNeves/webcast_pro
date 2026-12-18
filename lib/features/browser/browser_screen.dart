@@ -4,7 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../data/app_database.dart';
 import '../../domain/media_item.dart';
 import '../../services/media_sniffer.dart';
-import '../../services/media_manifest_parser.dart';
+import '../../services/media_manifest_capture.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
@@ -22,7 +22,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   late final WebViewController _web;
   final _address = TextEditingController(text: 'https://www.google.com');
   final _sniffer = MediaSniffer();
-  const _manifestParser = MediaManifestParser();
+  final _manifestCapture = MediaManifestCapture();
   final List<MediaItem> _media = [];
   bool _desktop = false;
   bool _loading = true;
@@ -146,42 +146,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   void _captureManifest(String kind, String url, String source) {
-    final normalizedKind = kind.toUpperCase();
-    final mimeType = normalizedKind == 'HLS'
-        ? 'application/vnd.apple.mpegurl'
-        : normalizedKind == 'DASH'
-            ? 'application/dash+xml'
-            : null;
-    _capture(url, mimeType: mimeType);
-    if (source.isEmpty || source.length > 512 * 1024) return;
-
-    try {
-      final manifestUri = Uri.parse(url);
-      final variants = normalizedKind == 'HLS'
-          ? _manifestParser.parseHls(source, manifestUri)
-          : normalizedKind == 'DASH'
-              ? _manifestParser.parseDash(source, manifestUri)
-              : const [];
-      for (final variant in variants) {
-        final variantKind = normalizedKind == 'HLS'
-            ? 'HLS'
-            : (variant.mimeType?.startsWith('audio/') == true ? 'Áudio' : 'DASH');
-        final item = MediaItem(
-          url: variant.url.toString(),
-          kind: variantKind,
-          title: (normalizedKind == 'HLS' ? 'HLS · ' : 'DASH · ') + variant.label,
-          pageUrl: _address.text,
-          mimeType: variant.mimeType ??
-              (normalizedKind == 'HLS' ? 'application/vnd.apple.mpegurl' : 'application/dash+xml'),
-        );
-        if (mounted && !_media.any((existing) => existing.url == item.url)) {
-          setState(() => _media.add(item));
-        }
-      }
-    } catch (_) {
-      // Invalid manifests remain visible as a canonical candidate, but do not
-      // produce guessed segment URLs or interrupt page browsing.
-    }
+    final candidates = _manifestCapture.parse(
+      kind: kind,
+      url: url,
+      source: source,
+      pageUrl: _address.text,
+    );
+    if (!mounted || candidates.isEmpty) return;
+    final knownUrls = _media.map((item) => item.url).toSet();
+    final additions = candidates.where((item) => !knownUrls.contains(item.url)).toList();
+    if (additions.isNotEmpty) setState(() => _media.addAll(additions));
   }
 
   void _capture(String url, {String? mimeType}) {
