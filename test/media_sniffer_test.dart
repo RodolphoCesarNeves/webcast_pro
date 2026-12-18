@@ -14,8 +14,18 @@ void main() {
     test('identifica DASH', () {
       expect(sniffer.parse('https://cdn.example/live.mpd')?.kind, 'DASH');
     });
-    test('identifica WebM', () {
-      expect(sniffer.parse('https://cdn.example/live.webm')?.kind, 'WebM');
+    test('identifica WebM', () => expect(sniffer.parse('https://cdn.example/live.webm')?.kind, 'WebM'));
+    test('identifica extensão no meio do caminho e mantém URL original', () {
+      const url = 'https://cdn.example/video.mp4/manifest?token=signed';
+      final item = sniffer.parse(url);
+      expect(item?.kind, 'MP4');
+      expect(item?.url, url);
+    });
+    test('identifica extensão dentro de parâmetro de consulta', () {
+      expect(sniffer.parse('https://cdn.example/proxy?source=movie.m3u8&token=x')?.kind, 'HLS');
+    });
+    test('identifica extensão em URL aninhada codificada', () {
+      expect(sniffer.parse('https://cdn.example/proxy?src=https%3A%2F%2Fmedia.example%2Fmovie%252Empd')?.kind, 'DASH');
     });
     test('identifica mídia sem extensão pelo MIME type', () {
       expect(
