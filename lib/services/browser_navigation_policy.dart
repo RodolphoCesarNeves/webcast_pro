@@ -29,7 +29,8 @@ class BrowserNavigationPolicy {
     final uri = Uri.tryParse(target);
     if (uri == null ||
         !const ['http', 'https'].contains(uri.scheme.toLowerCase()) ||
-        uri.host.isEmpty) {
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
       return null;
     }
     return uri;
