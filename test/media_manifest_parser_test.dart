@@ -66,6 +66,35 @@ segment-002.ts
       expect(variants.last.codecs, 'avc1.4d401f');
     });
 
+    test('does not expose the MPD URL as a representation without BaseURL', () {
+      final variants = parser.parseDash('''
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011">
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="segmented" bandwidth="800000">
+        <SegmentTemplate media="chunk-$Number$.m4s" initialization="init.mp4"/>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''', Uri.parse('https://cdn.example/manifest.mpd'));
+      expect(variants, isEmpty);
+    });
+
+    test('inherits BaseURL from Period when Representation omits it', () {
+      final variants = parser.parseDash('''
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011">
+  <Period><BaseURL>period-assets/</BaseURL>
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="video" bandwidth="900000" height="720"/>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''', Uri.parse('https://cdn.example/content/manifest.mpd'));
+      expect(variants, hasLength(1));
+      expect(variants.single.url.toString(), 'https://cdn.example/content/period-assets/');
+    });
+
     test('returns empty when MPD has no representations', () {
       expect(parser.parseDash('<MPD><Period/></MPD>',
           Uri.parse('https://cdn.example/manifest.mpd')), isEmpty);
