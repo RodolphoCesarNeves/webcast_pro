@@ -289,7 +289,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
         window.setInterval(function() { scan(document); }, 1500);
       })();
     ''';
-;
 
     try {
       await _web.runJavaScript(popupJs);
