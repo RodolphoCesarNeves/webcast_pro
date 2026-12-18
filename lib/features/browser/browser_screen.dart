@@ -204,10 +204,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
             catch(e) { /* Cross-origin frames are not inspected. */ }
           });
         }
-        function scanPerformanceResources() {
-          try { performance.getEntriesByType('resource').forEach(function(entry) { report(entry.name); }); }
-          catch(e) {}
-        }
+        // Do not treat every network resource as a video: ad images, analytics,
+        // fonts and scripts can have media-like filenames. Only report actual
+        // video/source elements exposed by the page DOM.
         function detectProtectedPlayers() {
           var videos = document.querySelectorAll('video');
           videos.forEach(function(video) {
@@ -226,13 +225,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
         }
         detectProtectedPlayers();
         scanFrames(document);
-        scanPerformanceResources();
         new MutationObserver(function(records) {
           records.forEach(function(record) {
             record.addedNodes.forEach(function(node) {
               if (node.nodeType === 1) {
                 if (node.matches && node.matches('video,source')) {
-                  report(node.currentSrc); report(node.src);
+                  report(node.currentSrc, node.getAttribute('type') || node.type); report(node.src, node.getAttribute('type') || node.type);
                 }
                 scan(node);
               }
@@ -240,14 +238,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
           });
           detectProtectedPlayers();
           scanFrames(document);
-          scanPerformanceResources();
+         
         }).observe(document.documentElement, {childList:true, subtree:true});
         window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
         ['play','loadedmetadata','canplay'].forEach(function(name) {
           document.addEventListener(name, function(e) {
             if (e.target && e.target.tagName === 'VIDEO') {
-              report(e.target.currentSrc);
-              report(e.target.src);
+              report(e.target.currentSrc, e.target.getAttribute('type') || e.target.type);
+              report(e.target.src, e.target.getAttribute('type') || e.target.type);
               if (e.target.querySelectorAll) scan(e.target);
             }
           }, true);
