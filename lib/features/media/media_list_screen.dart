@@ -11,10 +11,12 @@ class MediaListScreen extends StatelessWidget {
     super.key,
     required this.items,
     this.protectedMediaDetected = false,
+    this.bridgeDiagnostics = const [],
   });
 
   final List<MediaItem> items;
   final bool protectedMediaDetected;
+  final List<String> bridgeDiagnostics;
 
   String? _castContentType(MediaItem item) {
     switch (item.kind.toUpperCase()) {
@@ -123,6 +125,32 @@ class MediaListScreen extends StatelessWidget {
       ],
     ),
     body: Column(children: [
+      if (bridgeDiagnostics.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Diagnóstico MSE · Media Source Extensions',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  ...bridgeDiagnostics.map((line) => Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(line, style: Theme.of(context).textTheme.bodySmall),
+                  )),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Os fragmentos foram contabilizados, mas ainda não foram reconstruídos em um arquivo transmissível.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       if (protectedMediaDetected)
         const Padding(
           padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
