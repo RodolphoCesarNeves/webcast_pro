@@ -240,7 +240,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           scanFrames(document);
          
         }).observe(document.documentElement, {childList:true, subtree:true});
-        window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
+        window.addEventListener('load', function() { scan(document); scanFrames(document); }, true);
         ['play','loadedmetadata','canplay'].forEach(function(name) {
           document.addEventListener(name, function(e) {
             if (e.target && e.target.tagName === 'VIDEO') {
