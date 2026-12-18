@@ -100,14 +100,14 @@ class DlnaAdapter implements TvCastDriver {
       'SOAPAction': '"urn:schemas-upnp-org:service:AVTransport:1#$action"',
     }, body: body).timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300 ||
-        RegExp(r'<(?:\\w+:)?Fault\\b', caseSensitive: false).hasMatch(response.body)) {
+        RegExp(r'<(?:\w+:)?Fault\b', caseSensitive: false).hasMatch(response.body)) {
       throw http.ClientException('DLNA $action falhou (HTTP ${response.statusCode}): ${response.body.substring(0, response.body.length > 500 ? 500 : response.body.length)}');
     }
     return response.body;
   }
 
   static String? parseTransportState(String xml) {
-    return RegExp(r'<(?:\\w+:)?CurrentTransportState[^>]*>(.*?)</(?:\\w+:)?CurrentTransportState>', caseSensitive: false, dotAll: true)
+    return RegExp(r'<(?:\w+:)?CurrentTransportState[^>]*>(.*?)</(?:\w+:)?CurrentTransportState>', caseSensitive: false, dotAll: true)
         .firstMatch(xml)?.group(1)?.trim().toUpperCase();
   }
 
