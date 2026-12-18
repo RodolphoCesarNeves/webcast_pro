@@ -7,6 +7,7 @@ import '../../services/media_sniffer.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
+import '../../services/tv_connection_status.dart';
 import '../media/media_list_screen.dart';
 import 'library_screen.dart';
 
@@ -218,9 +219,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
           document.querySelectorAll('iframe').forEach(function(frame) {
             if (frame.src && /youtube\\.com|youtu\\.be/i.test(frame.src)) {
               try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:YouTube|' + frame.src); } catch(e) {}
-            } else if (frame.src && /player|embed|video|stream|watch/i.test(frame.src)) {
-              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:Embedded player|' + frame.src); } catch(e) {}
             }
+            // Generic embedded players are not proof of DRM or protected media.
+            // Cross-origin frames are inspected only when the browser permits it;
+            // otherwise wait for an actual video/blob signal instead of a false positive.
           });
         }
         detectProtectedPlayers();
@@ -407,21 +409,32 @@ class _BrowserScreenState extends State<BrowserScreen> {
             icon: Icon(Icons.play_circle_fill, color: (_media.isNotEmpty || _protectedMediaDetected) ? const Color(0xFFFFC928) : Colors.white38),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media, protectedMediaDetected: _protectedMediaDetected))),
           ),
-          StreamBuilder<dynamic>(
-            stream: GoogleCastSenderAdapter().sessions,
-            builder: (context, snapshot) {
-              final connected = GoogleCastSenderAdapter().isConnected;
-              return IconButton(
-                tooltip: connected ? 'TV conectada — abrir dispositivos' : 'Conectar à TV',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                padding: EdgeInsets.zero,
-                icon: Icon(Icons.cast, color: connected ? Colors.green : null),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _media.isNotEmpty
-                  ? MediaListScreen(items: List<MediaItem>.unmodifiable(_media), protectedMediaDetected: _protectedMediaDetected)
-                  : const DevicesScreen())),
-              );
-            },
+          ValueListenableBuilder<String?>(
+            valueListenable: TvConnectionStatus.activeDevice,
+            builder: (context, activeDevice, _) => StreamBuilder<dynamic>(
+              stream: GoogleCastSenderAdapter().sessions,
+              builder: (context, snapshot) {
+                final castConnected = GoogleCastSenderAdapter().isConnected;
+                final protocolConnected = activeDevice != null;
+                final connected = castConnected || protocolConnected;
+                final protocol = TvConnectionStatus.activeProtocol.value;
+                final tooltip = protocolConnected
+                    ? '$activeDevice conectado via ${protocol ?? 'TV'} — abrir dispositivos'
+                    : castConnected
+                        ? 'Sessão Google Cast conectada — abrir dispositivos'
+                        : 'Conectar à TV';
+                return IconButton(
+                  tooltip: tooltip,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                  padding: EdgeInsets.zero,
+                  icon: Icon(Icons.cast, color: connected ? Colors.green : null),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _media.isNotEmpty
+                    ? MediaListScreen(items: List<MediaItem>.unmodifiable(_media), protectedMediaDetected: _protectedMediaDetected)
+                    : const DevicesScreen())),
+                );
+              },
+            ),
           ),
           const Spacer(),
           Padding(padding: const EdgeInsets.only(right: 8), child: Icon(
