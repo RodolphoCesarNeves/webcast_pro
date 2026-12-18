@@ -132,7 +132,7 @@ class MediaListScreen extends StatelessWidget {
                 } else if (v == 'copy') {
                   await Clipboard.setData(ClipboardData(text: item.url));
                   if (context.mounted) {
-                    messenger.showSnackBar(
+                    ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Link copiado.')),
                     );
                   }
