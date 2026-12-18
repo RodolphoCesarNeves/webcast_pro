@@ -35,6 +35,21 @@ class BrowserNavigationPolicy {
     return uri;
   }
 
+  /// Returns the normalized host boundary for a site. The browser deliberately
+  /// uses the exact host plus its subdomains instead of guessing public suffixes.
+  static String siteBoundary(String host) {
+    final normalized = host.toLowerCase().replaceFirst(RegExp(r'^www\\.'), '');
+    return normalized;
+  }
+
+  static bool staysWithinSite(String rawUrl, String? siteHost) {
+    if (siteHost == null || siteHost.isEmpty) return true;
+    final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
+    if (host.isEmpty) return false;
+    final boundary = siteBoundary(siteHost);
+    return host == boundary || host == 'www.$boundary' || host.endsWith('.$boundary');
+  }
+
   static bool isBlockedAdUrl(String rawUrl) {
     final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
     if (host.isEmpty) return false;
