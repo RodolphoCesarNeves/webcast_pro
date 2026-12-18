@@ -95,8 +95,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (message.startsWith(prefix)) {
       final current = Uri.tryParse(_address.text);
       final uri = BrowserNavigationPolicy.normalizeAddress(message.substring(prefix.length));
-      if (current == null || !BrowserNavigationPolicy.isGoogleDomain(current.host) ||
-          uri == null || BrowserNavigationPolicy.isBlockedAdUrl(uri.toString())) return;
+      if (current == null ||
+          !BrowserNavigationPolicy.isGoogleDomain(current.host) ||
+          uri == null ||
+          BrowserNavigationPolicy.isBlockedAdUrl(uri.toString())) {
+        return;
+      }
       _userApprovedNavigationUrl = uri.toString();
       _allowedSiteHost = BrowserNavigationPolicy.siteBoundary(uri.host);
       _web.loadRequest(uri);
