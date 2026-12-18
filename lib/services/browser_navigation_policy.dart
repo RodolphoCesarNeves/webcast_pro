@@ -38,7 +38,7 @@ class BrowserNavigationPolicy {
   /// Returns the normalized host boundary for a site. The browser deliberately
   /// uses the exact host plus its subdomains instead of guessing public suffixes.
   static String siteBoundary(String host) {
-    final normalized = host.toLowerCase().replaceFirst(RegExp(r'^www\\.'), '');
+    final normalized = host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
     return normalized;
   }
 
