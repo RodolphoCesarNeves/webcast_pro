@@ -288,6 +288,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         // Some SPA players replace currentSrc without inserting a new DOM node.
         window.setInterval(function() { scan(document); }, 1500);
       })();
+    ''';
 ;
 
     try {
