@@ -190,7 +190,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:') return;
             var type = (mime || '').split(';')[0].trim().toLowerCase();
             var path = absolute.pathname.toLowerCase();
-            var mediaLike = /\\.(mp4|m4v|mov|webm|m3u8|mpd)$/.test(path) ||
+            var mediaLike = ['.mp4', '.m4v', '.mov', '.webm', '.m3u8', '.mpd'].any(function(ext) { return path.endsWith(ext); }) ||
               type.indexOf('video/') === 0 ||
               type === 'application/vnd.apple.mpegurl' ||
               type === 'application/x-mpegurl' || type === 'application/dash+xml';
