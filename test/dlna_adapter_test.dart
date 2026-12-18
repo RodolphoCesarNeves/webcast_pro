@@ -88,6 +88,13 @@ void main() {
       expect(DlnaAdapter.parseTransportState('<root/>'), isNull);
     });
 
+    test('requires two consecutive PLAYING states for stable playback', () {
+      expect(DlnaAdapter.hasStablePlayback(['TRANSITIONING', 'PLAYING']), isFalse);
+      expect(DlnaAdapter.hasStablePlayback(['PLAYING', 'STOPPED']), isFalse);
+      expect(DlnaAdapter.hasStablePlayback(['PLAYING', 'PLAYING']), isTrue);
+      expect(DlnaAdapter.hasStablePlayback(['playing', 'playing']), isTrue);
+    });
+
     test('supports absolute control URLs', () {
       final url = DlnaAdapter.resolveAvTransportControlUrl(
         Uri.parse('http://192.168.1.20/device.xml'),

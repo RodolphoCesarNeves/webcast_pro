@@ -42,9 +42,14 @@ class MediaSniffer {
     if (kind.isEmpty) return null;
 
     final lastSegment = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
-    final fallbackTitle = lastSegment.isEmpty
-        ? 'Vídeo detectado'
-        : Uri.decodeComponent(lastSegment);
+    String fallbackTitle = 'Vídeo detectado';
+    if (lastSegment.isNotEmpty) {
+      try {
+        fallbackTitle = Uri.decodeComponent(lastSegment);
+      } on ArgumentError {
+        fallbackTitle = lastSegment;
+      }
+    }
     return MediaItem(
       url: uri.toString(),
       kind: kind,

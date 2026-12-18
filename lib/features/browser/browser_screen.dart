@@ -107,6 +107,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _web.loadRequest(uri);
       return;
     }
+    if (message.startsWith('WEBCAST_BLOB_MSE:')) {
+      _showMessage('Player dinâmico detectado (blob/MSE). O endereço interno não é uma URL direta; procurando manifesto ou fonte exportável.');
+      return;
+    }
+    if (message.startsWith('WEBCAST_EMBEDDED_PLAYER:')) {
+      _showMessage('Player incorporado detectado. Se estiver em outro domínio, o navegador não pode inspecionar seu conteúdo interno.');
+      return;
+    }
     const mediaPrefix = 'WEBCAST_MEDIA_RESOURCE:';
     if (message.startsWith(mediaPrefix)) {
       final separator = message.indexOf('|', mediaPrefix.length);
@@ -182,76 +190,126 @@ class _BrowserScreenState extends State<BrowserScreen> {
       (function() {
         if (window.__webcastSnifferInstalled) return;
         window.__webcastSnifferInstalled = true;
-        function report(u, mime) {
+        var seen = Object.create(null);
+        var seenCount = 0;
+        function report(u, mime, title) {
           try {
-            if (u && (u.indexOf('http://') === 0 || u.indexOf('https://') === 0)) {
-              if (mime) WebCastChannel.postMessage('WEBCAST_MEDIA_RESOURCE:' + mime + '|' + u);
-              else WebCastChannel.postMessage(u);
-            }
+            if (!u || typeof u !== 'string') return;
+            var absolute = new URL(u, location.href);
+            if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:') return;
+            var type = (mime || '').split(';')[0].trim().toLowerCase();
+            var path = absolute.pathname.toLowerCase();
+            var mediaLike = ['.mp4', '.m4v', '.mov', '.webm', '.m3u8', '.mpd'].some(function(ext) { return path.endsWith(ext); }) ||
+              type.indexOf('video/') === 0 ||
+              type === 'application/vnd.apple.mpegurl' ||
+              type === 'application/x-mpegurl' || type === 'application/dash+xml';
+            if (!mediaLike) return;
+            var key = absolute.href;
+            if (seen[key]) return;
+            seen[key] = true;
+            WebCastChannel.postMessage('WEBCAST_MEDIA_RESOURCE:' + type + '|' + key);
           } catch(e) {}
+        }
+        function inspectVideo(video) {
+          if (!video) return;
+          report(video.currentSrc, video.getAttribute('type') || video.type, document.title);
+          report(video.src, video.getAttribute('type') || video.type, document.title);
+          if (video.querySelectorAll) video.querySelectorAll('source').forEach(function(s) {
+            report(s.src || s.getAttribute('src'), s.type, document.title);
+          });
         }
         function scan(root) {
           if (!root || !root.querySelectorAll) return;
-          root.querySelectorAll('video, source').forEach(function(e) {
-            report(e.currentSrc, e.getAttribute('type') || e.type);
-            report(e.src, e.getAttribute('type') || e.type);
+          if (root.matches && root.matches('video')) inspectVideo(root);
+          root.querySelectorAll('video').forEach(inspectVideo);
+          root.querySelectorAll('source').forEach(function(s) {
+            report(s.src || s.getAttribute('src'), s.type, document.title);
           });
+        }
+        // Capture media manifests and files requested by fetch-based players (HLS.js/DASH.js).
+        if (window.fetch && !window.__webcastFetchWrapped) {
+          window.__webcastFetchWrapped = true;
+          var originalFetch = window.fetch;
+          window.fetch = function() {
+            var requestUrl = typeof arguments[0] === 'string' ? arguments[0] :
+              (arguments[0] && arguments[0].url) || '';
+            return originalFetch.apply(this, arguments).then(function(response) {
+              try { report(response.url || requestUrl, response.headers.get('content-type') || ''); } catch(e) {}
+              return response;
+            });
+          };
+        }
+        if (window.XMLHttpRequest && !window.__webcastXhrWrapped) {
+          window.__webcastXhrWrapped = true;
+          var originalOpen = XMLHttpRequest.prototype.open;
+          var originalSend = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.open = function(method, url) {
+            this.__webcastUrl = url;
+            return originalOpen.apply(this, arguments);
+          };
+          XMLHttpRequest.prototype.send = function() {
+            this.addEventListener('load', function() {
+              try { report(this.responseURL || this.__webcastUrl, this.getResponseHeader('content-type') || ''); } catch(e) {}
+            });
+            return originalSend.apply(this, arguments);
+          };
         }
         scan(document);
         function scanFrames(root) {
           if (!root || !root.querySelectorAll) return;
           root.querySelectorAll('iframe').forEach(function(frame) {
-            try { var doc = frame.contentDocument; if (doc) { scan(doc); scanFrames(doc); } }
-            catch(e) { /* Cross-origin frames are not inspected. */ }
+            try { if (frame.contentDocument) { scan(frame.contentDocument); scanFrames(frame.contentDocument); } }
+            catch(e) {}
           });
         }
-        // Do not treat every network resource as a video: ad images, analytics,
-        // fonts and scripts can have media-like filenames. Only report actual
-        // video/source elements exposed by the page DOM.
-        function detectProtectedPlayers() {
-          var videos = document.querySelectorAll('video');
-          videos.forEach(function(video) {
+        var reportedBlobPlayers = Object.create(null);
+        var reportedFrames = Object.create(null);
+        function detectDynamicPlayers() {
+          document.querySelectorAll('video').forEach(function(video) {
             var source = video.currentSrc || video.src || '';
-            if (source.indexOf('blob:') === 0 || (!source && video.readyState > 0)) {
-              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:' + document.title + '|' + location.href); } catch(e) {}
+            if (source.indexOf('blob:') === 0 && !reportedBlobPlayers[source]) {
+              reportedBlobPlayers[source] = true;
+              try { WebCastChannel.postMessage('WEBCAST_BLOB_MSE:' + document.title + '|' + location.href); } catch(e) {}
             }
           });
           document.querySelectorAll('iframe').forEach(function(frame) {
-            if (frame.src && /youtube\\.com|youtu\\.be/i.test(frame.src)) {
-              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:YouTube|' + frame.src); } catch(e) {}
-            }
-            // Generic embedded players are not proof of DRM or protected media.
-            // Cross-origin frames are inspected only when the browser permits it;
-            // otherwise wait for an actual video/blob signal instead of a false positive.
+            var frameUrl = frame.src || frame.getAttribute('src') || '';
+            if (!frameUrl || frameUrl.indexOf('http') !== 0) return;
+            try {
+              var frameOrigin = new URL(frameUrl, location.href).origin;
+              if (frameOrigin !== location.origin && !reportedFrames[frameUrl]) {
+                reportedFrames[frameUrl] = true;
+                WebCastChannel.postMessage('WEBCAST_EMBEDDED_PLAYER:' + frameUrl);
+              }
+            } catch(e) {}
           });
         }
-        detectProtectedPlayers();
         scanFrames(document);
+        detectDynamicPlayers();
         new MutationObserver(function(records) {
           records.forEach(function(record) {
-            record.addedNodes.forEach(function(node) {
-              if (node.nodeType === 1) {
-                if (node.matches && node.matches('video,source')) {
-                  report(node.currentSrc, node.getAttribute('type') || node.type); report(node.src, node.getAttribute('type') || node.type);
-                }
-                scan(node);
-              }
+            if (record.type === 'attributes') {
+              var target = record.target;
+              if (target.tagName === 'VIDEO') inspectVideo(target);
+              if (target.tagName === 'SOURCE' && target.parentElement) inspectVideo(target.parentElement);
+            }
+            (record.addedNodes || []).forEach(function(node) {
+              if (node.nodeType === 1) scan(node);
             });
           });
-          detectProtectedPlayers();
           scanFrames(document);
-         
-        }).observe(document.documentElement, {childList:true, subtree:true});
-        window.addEventListener('load', function() { scan(document); scanFrames(document); }, true);
-        ['play','loadedmetadata','canplay'].forEach(function(name) {
-          document.addEventListener(name, function(e) {
-            if (e.target && e.target.tagName === 'VIDEO') {
-              report(e.target.currentSrc, e.target.getAttribute('type') || e.target.type);
-              report(e.target.src, e.target.getAttribute('type') || e.target.type);
-              if (e.target.querySelectorAll) scan(e.target);
-            }
+          detectDynamicPlayers();
+        }).observe(document.documentElement, {
+          childList:true, subtree:true, attributes:true,
+          attributeFilter:['src','type']
+        });
+        ['play','playing','loadedmetadata','loadeddata','canplay','durationchange','emptied'].forEach(function(name) {
+          document.addEventListener(name, function(event) {
+            if (event.target && event.target.tagName === 'VIDEO') inspectVideo(event.target);
           }, true);
         });
+        // Some SPA players replace currentSrc without inserting a new DOM node.
+        window.setInterval(function() { scan(document); detectDynamicPlayers(); }, 1500);
       })();
     ''';
 

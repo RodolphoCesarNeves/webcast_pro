@@ -106,6 +106,11 @@ class DlnaAdapter implements TvCastDriver {
     return response.body;
   }
 
+  static bool hasStablePlayback(List<String> states) =>
+      states.length >= 2 &&
+      states[states.length - 1].toUpperCase() == 'PLAYING' &&
+      states[states.length - 2].toUpperCase() == 'PLAYING';
+
   static String? parseTransportState(String xml) {
     return RegExp(r'<(?:\w+:)?CurrentTransportState[^>]*>(.*?)</(?:\w+:)?CurrentTransportState>', caseSensitive: false, dotAll: true)
         .firstMatch(xml)?.group(1)?.trim().toUpperCase();
@@ -138,13 +143,18 @@ class DlnaAdapter implements TvCastDriver {
     // SOAP 200 only confirms command acceptance. Confirm the renderer state
     // before reporting a successful transmission to the user.
     String? state;
-    for (var attempt = 0; attempt < 4; attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 700));
+    final recentStates = <String>[];
+    for (var attempt = 0; attempt < 8; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
       state = await getTransportState(device);
-      if (state == 'PLAYING' || state == 'TRANSITIONING') return;
-      if (state == 'NO_MEDIA_PRESENT' || state == 'STOPPED') continue;
+      recentStates.add(state);
+      if (recentStates.length > 2) recentStates.removeAt(0);
+      // TRANSITIONING only means the renderer is preparing the resource.
+      // Require two consecutive PLAYING observations to avoid false success
+      // when a receiver briefly starts and immediately drops the stream.
+      if (hasStablePlayback(recentStates)) return;
     }
-    throw StateError('A TV aceitou os comandos DLNA, mas não confirmou reprodução (estado: ${state ?? 'desconhecido'}). Verifique se o formato/URL é compatível com o MediaRenderer.');
+    throw StateError('A TV aceitou os comandos DLNA, mas não manteve o estado PLAYING (último estado: ${state ?? 'desconhecido'}). Verifique URL, acesso aos segmentos e formato compatível com o MediaRenderer.');
   }
 
   @override
