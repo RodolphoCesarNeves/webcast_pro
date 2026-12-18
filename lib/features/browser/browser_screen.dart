@@ -418,7 +418,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 final connected = castConnected || protocolConnected;
                 final protocol = TvConnectionStatus.activeProtocol.value;
                 final tooltip = protocolConnected
-                    ? '${activeDevice} conectado via ${protocol ?? 'TV'} — abrir dispositivos'
+                    ? '$activeDevice conectado via ${protocol ?? 'TV'} — abrir dispositivos'
                     : castConnected
                         ? 'Sessão Google Cast conectada — abrir dispositivos'
                         : 'Conectar à TV';
