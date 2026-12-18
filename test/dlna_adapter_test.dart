@@ -1,7 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:webcast_pro/services/drivers/dlna_adapter.dart';
+import 'package:webcast_pro/domain/cast_device.dart';
 
 void main() {
+  group('DLNA receiver capability detection', () {
+    final adapter = DlnaAdapter();
+    test('does not classify a Cast/DIAL receiver as a DLNA renderer', () {
+      const device = CastDevice(
+        name: 'Android TV',
+        address: '192.168.1.30',
+        port: 8008,
+        protocol: 'DIAL',
+        location: null,
+        supportedProtocols: ['googleCast', 'dial'],
+      );
+      expect(adapter.supports(device), isFalse);
+      adapter.close();
+    });
+    test('accepts an advertised UPnP MediaRenderer', () {
+      const device = CastDevice(
+        name: 'Smart TV',
+        address: '192.168.1.31',
+        port: 1400,
+        protocol: 'UPnP MediaRenderer',
+      );
+      expect(adapter.supports(device), isTrue);
+      adapter.close();
+    });
+  });
+
   group('DLNA AVTransport description parsing', () {
     const xml = '''
       <root><device>
