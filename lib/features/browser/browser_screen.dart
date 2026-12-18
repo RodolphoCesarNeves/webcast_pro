@@ -112,8 +112,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
         window.__webcastPopupBlocker = true;
         window.open = function() { return null; };
         document.addEventListener('click', function(event) {
-          var link = event.target && event.target.closest ? event.target.closest('a[target="_blank"]') : null;
-          if (link) event.preventDefault();
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+          if (!link || link.hasAttribute('download')) return;
+          var href = link.href || '';
+          if (!/^https?:\\/\\//i.test(href)) return;
+          event.preventDefault();
+          try { WebCastChannel.postMessage('WEBCAST_USER_NAVIGATION:' + href); } catch(e) {}
         }, true);
         document.addEventListener('submit', function(event) {
           var form = event.target;
@@ -144,6 +149,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
           });
         }
         scan(document);
+        function scanFrames(root) {
+          if (!root || !root.querySelectorAll) return;
+          root.querySelectorAll('iframe').forEach(function(frame) {
+            try { var doc = frame.contentDocument; if (doc) { scan(doc); scanFrames(doc); } }
+            catch(e) { /* Cross-origin frames are not inspected. */ }
+          });
+        }
+        function scanPerformanceResources() {
+          try { performance.getEntriesByType('resource').forEach(function(entry) { report(entry.name); }); }
+          catch(e) {}
+        }
         function detectProtectedPlayers() {
           var videos = document.querySelectorAll('video');
           videos.forEach(function(video) {
@@ -159,6 +175,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
           });
         }
         detectProtectedPlayers();
+        scanFrames(document);
+        scanPerformanceResources();
         new MutationObserver(function(records) {
           records.forEach(function(record) {
             record.addedNodes.forEach(function(node) {
@@ -171,7 +189,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
             });
           });
           detectProtectedPlayers();
+          scanFrames(document);
+          scanPerformanceResources();
         }).observe(document.documentElement, {childList:true, subtree:true});
+        window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
         ['play','loadedmetadata','canplay'].forEach(function(name) {
           document.addEventListener(name, function(e) {
             if (e.target && e.target.tagName === 'VIDEO') {
