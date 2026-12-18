@@ -236,8 +236,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
             var absolute = new URL(u, location.href);
             if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:') return;
             var type = (mime || '').split(';')[0].trim().toLowerCase();
-            var path = absolute.pathname.toLowerCase();
-            var mediaLike = ['.mp4', '.m4v', '.mov', '.webm', '.m3u8', '.mpd'].some(function(ext) { return path.endsWith(ext); }) ||
+            function hasMediaExtension(value) {
+              var candidate = String(value || '').toLowerCase();
+              for (var pass = 0; pass < 3; pass++) {
+                if (['.mp4', '.m4v', '.mov', '.webm', '.m3u8', '.mpd'].some(function(ext) {
+                  return candidate.indexOf(ext) !== -1;
+                })) return true;
+                try {
+                  var decoded = decodeURIComponent(candidate);
+                  if (decoded === candidate) break;
+                  candidate = decoded;
+                } catch (e) { break; }
+              }
+              return false;
+            }
+            var mediaLike = hasMediaExtension(absolute.href) ||
               type.indexOf('video/') === 0 ||
               type === 'application/vnd.apple.mpegurl' ||
               type === 'application/x-mpegurl' || type === 'application/dash+xml';
@@ -267,11 +280,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
         // Capture media manifests and files requested by fetch-based players (HLS.js/DASH.js).
         function manifestKind(url, mime) {
           var type = (mime || '').split(';')[0].trim().toLowerCase();
-          var path = '';
-          try { path = new URL(url, location.href).pathname.toLowerCase(); } catch(e) {}
+          var absolute = '';
+          try { absolute = new URL(url, location.href).href; } catch(e) {}
+          var decodedUrl = absolute;
+          try { for (var i = 0; i < 2; i++) decodedUrl = decodeURIComponent(decodedUrl); } catch(e) {}
           if (type === 'application/vnd.apple.mpegurl' || type === 'application/x-mpegurl' ||
-              type === 'audio/mpegurl' || path.endsWith('.m3u8')) return 'HLS';
-          if (type === 'application/dash+xml' || path.endsWith('.mpd')) return 'DASH';
+              type === 'audio/mpegurl' || decodedUrl.toLowerCase().indexOf('.m3u8') !== -1) return 'HLS';
+          if (type === 'application/dash+xml' || decodedUrl.toLowerCase().indexOf('.mpd') !== -1) return 'DASH';
           return '';
         }
         function reportManifest(url, mime, body) {
