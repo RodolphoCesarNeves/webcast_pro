@@ -36,31 +36,18 @@ class BrowserNavigationPolicy {
     return uri;
   }
 
-  /// Returns the normalized host boundary for a site. The browser deliberately
-  /// uses the exact host plus its subdomains instead of guessing public suffixes.
-  static String siteBoundary(String host) {
-    final normalized = host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-    return normalized;
-  }
+  static String siteBoundary(String host) =>
+      host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
 
   static bool isGoogleDomain(String host) {
-    final normalized = host.toLowerCase().replaceFirst(RegExp(r'\\.
-    if (siteHost == null || siteHost.isEmpty) return true;
-    final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
-    if (host.isEmpty) return false;
-    final boundary = siteBoundary(siteHost);
-    return host == boundary || host == 'www.$boundary' || host.endsWith('.$boundary');
-  }
-
-  static bool isBlockedAdUrl(String rawUrl) {
-    final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
-    if (host.isEmpty) return false;
-    return blockedAdDomains.any((domain) =>
-        host == domain || host.endsWith('.$domain'));
-  }
-}
-), '');
-    return normalized == 'google.com' || normalized.endsWith('.google.com') || normalized == 'google.com.br' || normalized.endsWith('.google.com.br') || normalized == 'googleapis.com' || normalized.endsWith('.googleapis.com');
+    var normalized = host.toLowerCase();
+    if (normalized.endsWith('.')) normalized = normalized.substring(0, normalized.length - 1);
+    return normalized == 'google.com' ||
+        normalized.endsWith('.google.com') ||
+        normalized == 'google.com.br' ||
+        normalized.endsWith('.google.com.br') ||
+        normalized == 'googleapis.com' ||
+        normalized.endsWith('.googleapis.com');
   }
 
   static bool staysWithinSite(String rawUrl, String? siteHost) {
@@ -74,7 +61,6 @@ class BrowserNavigationPolicy {
   static bool isBlockedAdUrl(String rawUrl) {
     final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
     if (host.isEmpty) return false;
-    return blockedAdDomains.any((domain) =>
-        host == domain || host.endsWith('.$domain'));
+    return blockedAdDomains.any((domain) => host == domain || host.endsWith('.$domain'));
   }
 }
