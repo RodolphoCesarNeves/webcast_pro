@@ -50,6 +50,33 @@ class MediaListScreen extends StatelessWidget {
     )));
   }
 
+  Future<void> _handleCastButton(BuildContext context) async {
+    if (items.isEmpty) {
+      _showCastStatus(context);
+      return;
+    }
+    if (items.length == 1) {
+      await _openPreferredPlayback(context, items.first);
+      return;
+    }
+    final selected = await showModalBottomSheet<MediaItem>(
+      context: context,
+      builder: (sheetContext) => SafeArea(child: ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(title: Text('Escolha o vídeo para transmitir')),
+          ...items.map((item) => ListTile(
+            leading: const Icon(Icons.cast),
+            title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(item.kind),
+            onTap: () => Navigator.pop(sheetContext, item),
+          )),
+        ],
+      )),
+    );
+    if (selected != null && context.mounted) await _openPreferredPlayback(context, selected);
+  }
+
   void _showCastStatus(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -79,7 +106,7 @@ class MediaListScreen extends StatelessWidget {
       actions: [
         IconButton(
           tooltip: 'Transmitir para TV',
-          onPressed: () => _showCastStatus(context),
+          onPressed: () => _handleCastButton(context),
           icon: const Icon(Icons.cast),
         ),
       ],
