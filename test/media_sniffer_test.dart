@@ -52,5 +52,11 @@ void main() {
     test('rejeita URL sem host', () {
       expect(sniffer.parse('https:///video.mp4'), isNull);
     });
+    test('reconhece extensão sem diferenciar maiúsculas e minúsculas', () {
+      expect(sniffer.parse('https://cdn.example/VIDEO.MP4?token=abc')?.kind, 'MP4');
+    });
+    test('não falha com segmento de URL contendo escape inválido', () {
+      expect(sniffer.parse('https://cdn.example/video%ZZ.mp4')?.kind, 'MP4');
+    });
   });
 }
