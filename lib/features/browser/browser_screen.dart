@@ -106,15 +106,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _web.loadRequest(uri);
       return;
     }
+    const mediaPrefix = 'WEBCAST_MEDIA_RESOURCE:';
+    if (message.startsWith(mediaPrefix)) {
+      final separator = message.indexOf('|', mediaPrefix.length);
+      if (separator > mediaPrefix.length) {
+        _capture(message.substring(separator + 1), mimeType: message.substring(mediaPrefix.length, separator));
+      }
+      return;
+    }
     _capture(message);
   }
 
-  void _capture(String url) {
+  void _capture(String url, {String? mimeType}) {
     if (url.startsWith('WEBCAST_PROTECTED_MEDIA:')) {
       if (mounted && !_protectedMediaDetected) setState(() => _protectedMediaDetected = true);
       return;
     }
-    final item = _sniffer.parse(url, pageUrl: _address.text);
+    final item = _sniffer.parse(url, pageUrl: _address.text, mimeType: mimeType);
     if (item != null && mounted && !_media.any((m) => m.url == item.url)) {
       setState(() => _media.add(item));
     }
@@ -173,17 +181,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
       (function() {
         if (window.__webcastSnifferInstalled) return;
         window.__webcastSnifferInstalled = true;
-        function report(u) {
+        function report(u, mime) {
           try {
-            if (u && (u.indexOf('http://') === 0 || u.indexOf('https://') === 0))
-              WebCastChannel.postMessage(u);
+            if (u && (u.indexOf('http://') === 0 || u.indexOf('https://') === 0)) {
+              if (mime) WebCastChannel.postMessage('WEBCAST_MEDIA_RESOURCE:' + mime + '|' + u);
+              else WebCastChannel.postMessage(u);
+            }
           } catch(e) {}
         }
         function scan(root) {
           if (!root || !root.querySelectorAll) return;
           root.querySelectorAll('video, source').forEach(function(e) {
-            report(e.currentSrc);
-            report(e.src);
+            report(e.currentSrc, e.getAttribute('type') || e.type);
+            report(e.src, e.getAttribute('type') || e.type);
           });
         }
         scan(document);
