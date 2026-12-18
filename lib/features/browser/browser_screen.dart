@@ -190,6 +190,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
           document.querySelectorAll('iframe').forEach(function(frame) {
             if (frame.src && /youtube\\.com|youtu\\.be/i.test(frame.src)) {
               try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:YouTube|' + frame.src); } catch(e) {}
+            } else if (frame.src && /player|embed|video|stream|watch/i.test(frame.src)) {
+              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:Embedded player|' + frame.src); } catch(e) {}
             }
           });
         }
@@ -376,7 +378,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
             padding: EdgeInsets.zero,
             tooltip: 'Vídeos detectados',
-            icon: Icon(Icons.play_circle_fill, color: _media.isEmpty ? Colors.white38 : const Color(0xFFFFC928)),
+            icon: Icon(Icons.play_circle_fill, color: (_media.isNotEmpty || _protectedMediaDetected) ? const Color(0xFFFFC928) : Colors.white38),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MediaListScreen(items: _media, protectedMediaDetected: _protectedMediaDetected))),
           ),
           StreamBuilder<dynamic>(
