@@ -73,6 +73,14 @@ void main() {
       expect(metadata, contains('token=a&amp;part=b'));
     });
 
+    test('uses detected MIME type in DIDL-Lite metadata', () {
+      final metadata = DlnaAdapter.buildDidlMetadata(
+        Uri.parse('https://cdn.example/stream?id=42'),
+        mimeType: 'video/webm; codecs=vp9',
+      );
+      expect(metadata, contains('http-get:*:video/webm:*'));
+    });
+
     test('parses renderer playback state', () {
       expect(DlnaAdapter.parseTransportState('<CurrentTransportState>PLAYING</CurrentTransportState>'), 'PLAYING');
       expect(DlnaAdapter.parseTransportState('<u:CurrentTransportState>TRANSITIONING</u:CurrentTransportState>'), 'TRANSITIONING');
