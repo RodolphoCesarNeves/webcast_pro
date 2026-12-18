@@ -32,11 +32,11 @@ class MediaListScreen extends StatelessWidget {
         await sender.play(uri, title: item.title,
           contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
               : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null);
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(content: Text('Reprodução enviada para a TV conectada.')),
         );
       } catch (error) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Não foi possível enviar para a TV: $error. Use “Assistir no celular” para reprodução local.')),
         );
       }
@@ -132,7 +132,7 @@ class MediaListScreen extends StatelessWidget {
                 } else if (v == 'copy') {
                   await Clipboard.setData(ClipboardData(text: item.url));
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger.showSnackBar(
                       const SnackBar(content: Text('Link copiado.')),
                     );
                   }
