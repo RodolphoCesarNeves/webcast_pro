@@ -56,14 +56,20 @@ class _BrowserScreenState extends State<BrowserScreen> {
             _protectedMediaDetected = false;
           }
           _capture(url);
+          // Install network hooks as soon as the new document starts. Waiting
+          // until onPageFinished misses fetch/XHR requests already used by
+          // players to load manifests and media segments during page startup.
+          _installPageEnhancements();
           if (mounted) setState(() => _loading = true);
         },
         onPageFinished: (url) async {
           _address.text = url;
+          // Re-run after document readiness in case the early injection ran
+          // before the JavaScript context was available.
+          await _installPageEnhancements();
           await AppDatabase.instance.addHistory(url, url);
           await _refreshNavigationState();
           if (mounted) setState(() => _loading = false);
-          await _installPageEnhancements();
         },
         onWebResourceError: (error) {
           if (error.isForMainFrame != false && mounted) {
