@@ -19,12 +19,8 @@ void main() {
       expect(BrowserNavigationPolicy.normalizeAddress('file:///etc/passwd'), isNull);
     });
     test('rejects URLs containing embedded credentials', () {
-      expect(BrowserNavigationPolicy.normalizeAddress(
-        'https://trusted.example@evil.test/video.mp4',
-      ), isNull);
-      expect(BrowserNavigationPolicy.normalizeAddress(
-        'https://user:password@example.com/',
-      ), isNull);
+      expect(BrowserNavigationPolicy.normalizeAddress('https://trusted.example@evil.test/video.mp4'), isNull);
+      expect(BrowserNavigationPolicy.normalizeAddress('https://user:password@example.com/'), isNull);
     });
   });
 
@@ -51,16 +47,20 @@ void main() {
   });
 
   group('BrowserNavigationPolicy.isDirectMediaUrl', () {
-    test('allows cross-domain HTTPS MP4 URLs with signed query parameters', () {
-      expect(BrowserNavigationPolicy.isDirectMediaUrl(
-        'https://cdn.example/movie.mp4?token=temporary&signature=abc',
-      ), isTrue);
+    test('detects extension in the middle of a path', () {
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://cdn.example/video.mp4/index?token=x'), isTrue);
     });
-    test('allows HTTPS HLS and DASH manifests regardless of domain', () {
-      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://edge.example/path/index.m3u8?token=x'), isTrue);
-      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://edge.example/path/manifest.mpd?token=x'), isTrue);
+    test('detects extension in query parameters', () {
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://cdn.example/play?file=movie.mp4&token=x'), isTrue);
     });
-    test('rejects HTTP, non-media extensions, and embedded credentials', () {
+    test('detects encoded nested media URLs', () {
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://cdn.example/proxy?src=https%3A%2F%2Fmedia.example%2Fmovie%252Em3u8'), isTrue);
+    });
+    test('detects HLS and DASH extension markers when followed by suffixes', () {
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://edge.example/live.m3u8/master'), isTrue);
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://edge.example/manifest.mpd?session=x'), isTrue);
+    });
+    test('rejects HTTP, non-media URLs and embedded credentials', () {
       expect(BrowserNavigationPolicy.isDirectMediaUrl('http://cdn.example/movie.mp4'), isFalse);
       expect(BrowserNavigationPolicy.isDirectMediaUrl('https://cdn.example/watch?id=1'), isFalse);
       expect(BrowserNavigationPolicy.isDirectMediaUrl('https://user:pass@cdn.example/movie.mp4'), isFalse);
