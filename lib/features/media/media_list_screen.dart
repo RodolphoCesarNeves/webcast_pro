@@ -30,8 +30,8 @@ class MediaListScreen extends StatelessWidget {
     if (sender.isConnected) {
       try {
         await sender.play(uri, title: item.title,
-          contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
-              : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null);
+          contentType: item.mimeType ?? (item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
+              : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null));
         messenger.showSnackBar(
           const SnackBar(content: Text('Comando enviado ao receptor Cast. A reprodução ainda depende da confirmação da TV.')),
         );
@@ -45,8 +45,8 @@ class MediaListScreen extends StatelessWidget {
     await navigator.push(MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
       media: uri,
       title: item.title,
-      contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
-          : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null,
+      contentType: item.mimeType ?? (item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
+          : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null),
     )));
   }
 
