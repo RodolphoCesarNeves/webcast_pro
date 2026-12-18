@@ -45,13 +45,13 @@ void main() {
     });
 
     test('writes chunks incrementally and preserves append order', () async {
-      final first = MediaBridgeChunk(
+      const first = MediaBridgeChunk(
         bufferId: 0, appendId: 0, chunkIndex: 0, chunkCount: 2, bytes: [1, 2],
       );
-      final second = MediaBridgeChunk(
+      const second = MediaBridgeChunk(
         bufferId: 0, appendId: 0, chunkIndex: 1, chunkCount: 2, bytes: [3, 4],
       );
-      final nextAppend = MediaBridgeChunk(
+      const nextAppend = MediaBridgeChunk(
         bufferId: 0, appendId: 1, chunkIndex: 0, chunkCount: 1, bytes: [5],
       );
 
@@ -66,7 +66,7 @@ void main() {
     });
 
     test('rejects out-of-order chunks and aggregate size overflow', () async {
-      final outOfOrder = MediaBridgeChunk(
+      const outOfOrder = MediaBridgeChunk(
         bufferId: 2, appendId: 0, chunkIndex: 1, chunkCount: 2, bytes: [1],
       );
       expect(await store.accept(outOfOrder), isFalse);
