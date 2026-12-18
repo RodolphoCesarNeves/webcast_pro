@@ -25,6 +25,7 @@ class MediaSniffer {
     String? pageUrl,
     String? title,
     String? mimeType,
+    bool allowUnknownStream = false,
   }) {
     final value = rawUrl.trim();
     final uri = Uri.tryParse(value);
@@ -57,7 +58,8 @@ class MediaSniffer {
       _ => '',
     };
     final kind = mimeKind.isNotEmpty ? mimeKind : extensionKind;
-    if (kind.isEmpty) return null;
+    if (kind.isEmpty && !allowUnknownStream) return null;
+    final resolvedKind = kind.isEmpty ? 'STREAM' : kind;
 
     final lastSegment = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
     String fallbackTitle = 'Vídeo detectado';
@@ -70,7 +72,7 @@ class MediaSniffer {
     }
     return MediaItem(
       url: uri.toString(),
-      kind: kind,
+      kind: resolvedKind,
       title: title?.trim().isNotEmpty == true ? title!.trim() : fallbackTitle,
       pageUrl: pageUrl,
       mimeType: normalizedMime,

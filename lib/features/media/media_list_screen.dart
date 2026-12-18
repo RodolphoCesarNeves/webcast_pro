@@ -22,6 +22,8 @@ class MediaListScreen extends StatelessWidget {
         return 'application/x-mpegURL';
       case 'DASH':
         return item.mimeType ?? 'application/dash+xml';
+      case 'STREAM':
+        return null;
       default:
         return item.mimeType;
     }
@@ -149,7 +151,13 @@ class MediaListScreen extends StatelessWidget {
           return ListTile(
             leading: const CircleAvatar(child: Icon(Icons.movie)),
             title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${item.kind}\n${item.url}', maxLines: 3, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              item.kind == 'STREAM'
+                  ? 'Formato não identificado · tentativa de transmissão direta\\n${item.url}'
+                  : '${item.kind}\\n${item.url}',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
             isThreeLine: true,
             trailing: PopupMenuButton<String>(
               onSelected: (v) async {
