@@ -50,6 +50,23 @@ void main() {
     });
   });
 
+  group('BrowserNavigationPolicy.isDirectMediaUrl', () {
+    test('allows cross-domain HTTPS MP4 URLs with signed query parameters', () {
+      expect(BrowserNavigationPolicy.isDirectMediaUrl(
+        'https://cdn.example/movie.mp4?token=temporary&signature=abc',
+      ), isTrue);
+    });
+    test('allows HTTPS HLS and DASH manifests regardless of domain', () {
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://edge.example/path/index.m3u8?token=x'), isTrue);
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://edge.example/path/manifest.mpd?token=x'), isTrue);
+    });
+    test('rejects HTTP, non-media extensions, and embedded credentials', () {
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('http://cdn.example/movie.mp4'), isFalse);
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://cdn.example/watch?id=1'), isFalse);
+      expect(BrowserNavigationPolicy.isDirectMediaUrl('https://user:pass@cdn.example/movie.mp4'), isFalse);
+    });
+  });
+
   group('BrowserNavigationPolicy.isBlockedAdUrl', () {
     test('blocks a known pop-up advertising host', () {
       expect(BrowserNavigationPolicy.isBlockedAdUrl('https://popads.net/ad'), isTrue);
