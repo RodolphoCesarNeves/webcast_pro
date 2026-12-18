@@ -33,7 +33,7 @@ class MediaListScreen extends StatelessWidget {
           contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL'
               : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null);
         messenger.showSnackBar(
-          const SnackBar(content: Text('Reprodução enviada para a TV conectada.')),
+          const SnackBar(content: Text('Comando enviado ao receptor Cast. A reprodução ainda depende da confirmação da TV.')),
         );
       } catch (error) {
         messenger.showSnackBar(
@@ -154,6 +154,7 @@ class MediaListScreen extends StatelessWidget {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => DevicesScreen(
                       mediaUri: uri,
                       mediaTitle: item.title,
+                      mediaMimeType: item.mimeType,
                     )));
                   }
                 } else if (v == 'copy') {
