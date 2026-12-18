@@ -144,6 +144,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
             host === 'google.com.br' || host.endsWith('.google.com.br') ||
             host === 'googleapis.com' || host.endsWith('.googleapis.com');
           if (!googleOrigin) return;
+          try {
+            var target = new URL(href);
+            if (target.hostname === 'www.google.com' || target.hostname === 'google.com' || target.hostname === 'www.google.com.br' || target.hostname === 'google.com.br') {
+              var destination = target.searchParams.get('q') || target.searchParams.get('url') || target.searchParams.get('adurl');
+              if (destination && (destination.indexOf('http://') === 0 || destination.indexOf('https://') === 0)) href = destination;
+            }
+          } catch(e) {}
           event.preventDefault();
           try { WebCastChannel.postMessage('WEBCAST_USER_NAVIGATION:' + href); } catch(e) {}
         }, true);
@@ -398,7 +405,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.cast, color: connected ? Colors.green : null),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen())),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _media.isNotEmpty
+                  ? MediaListScreen(items: List<MediaItem>.unmodifiable(_media), protectedMediaDetected: _protectedMediaDetected)
+                  : const DevicesScreen())),
               );
             },
           ),
