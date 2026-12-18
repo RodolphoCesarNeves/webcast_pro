@@ -73,6 +73,13 @@ void main() {
       expect(metadata, contains('token=a&amp;part=b'));
     });
 
+    test('parses renderer playback state', () {
+      expect(DlnaAdapter.parseTransportState('<CurrentTransportState>PLAYING</CurrentTransportState>'), 'PLAYING');
+      expect(DlnaAdapter.parseTransportState('<u:CurrentTransportState>TRANSITIONING</u:CurrentTransportState>'), 'TRANSITIONING');
+      expect(DlnaAdapter.parseTransportState('<CurrentTransportState>STOPPED</CurrentTransportState>'), 'STOPPED');
+      expect(DlnaAdapter.parseTransportState('<root/>'), isNull);
+    });
+
     test('supports absolute control URLs', () {
       final url = DlnaAdapter.resolveAvTransportControlUrl(
         Uri.parse('http://192.168.1.20/device.xml'),
