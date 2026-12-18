@@ -85,16 +85,21 @@ class MediaManifestParser {
             .whereType<XmlElement>()
             .where((element) => element.name.local == 'Representation')) {
           final representationBaseText = _childText(representation, 'BaseURL');
-          // Without an explicit BaseURL at any inheritance level, the MPD
-          // itself is not a playable representation. SegmentTemplate,
-          // SegmentList and SegmentBase need a DASH-capable receiver.
-          final hasInheritedBase = rootBaseText != null ||
-              periodBaseText != null ||
-              adaptationBaseText != null;
-          if (representationBaseText == null && !hasInheritedBase) continue;
-          final uri = representationBaseText == null
-              ? adaptationBase
-              : _resolve(adaptationBase, representationBaseText);
+          final usesSegmentAddressing = representation.children
+                  .whereType<XmlElement>()
+                  .any((element) => const {
+                        'SegmentTemplate',
+                        'SegmentList',
+                        'SegmentBase',
+                      }.contains(element.name.local)) ||
+              adaptation.children.whereType<XmlElement>().any((element) =>
+                  const {'SegmentTemplate', 'SegmentList', 'SegmentBase'}
+                      .contains(element.name.local));
+          // Segment-addressed representations are not standalone files.
+          // Do not expose the MPD, a directory BaseURL, or a segment template
+          // as if it were a directly playable video URL.
+          if (usesSegmentAddressing || representationBaseText == null) continue;
+          final uri = _resolve(adaptationBase, representationBaseText);
           if (uri == null || uri == manifestUri) continue;
           variants.add(MediaStreamVariant(
             url: uri,
