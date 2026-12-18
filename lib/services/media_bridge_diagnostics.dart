@@ -48,6 +48,8 @@ class MediaBridgeBufferInfo {
       );
     } on FormatException {
       return null;
+    } on ArgumentError {
+      return null;
     } on TypeError {
       return null;
     }
