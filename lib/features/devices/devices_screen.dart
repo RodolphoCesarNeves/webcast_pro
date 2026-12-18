@@ -4,6 +4,7 @@ import '../../domain/cast_device.dart';
 import '../../domain/tv_compatibility_profile.dart';
 import '../../services/cast_manager.dart';
 import '../../services/ssdp_discovery.dart';
+import '../../services/tv_connection_status.dart';
 import 'google_cast_picker_screen.dart';
 import '../../services/drivers/dlna_adapter.dart';
 import '../../services/drivers/lg_webos_adapter.dart';
@@ -86,6 +87,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     try {
       await _dlna.connect(device);
       await _dlna.play(device, media, title: widget.mediaTitle, mimeType: widget.mediaMimeType);
+      TvConnectionStatus.connected(device: device.name, protocol: 'DLNA');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('A TV ${device.name} confirmou estado de reprodução.')),
@@ -114,6 +116,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
           }
         },
       );
+      TvConnectionStatus.connected(device: device.name, protocol: 'LG webOS');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Sessão LG webOS conectada.')),
