@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -662,6 +663,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void dispose() {
     _address.dispose();
+    _bridgeWriteQueue.then((_) async {
+      try {
+        final store = await _bridgeStoreFuture;
+        await store.close();
+      } catch (_) {}
+    });
     super.dispose();
   }
 
