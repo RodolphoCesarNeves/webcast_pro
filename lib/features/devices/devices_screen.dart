@@ -10,9 +10,10 @@ import '../../services/drivers/lg_webos_adapter.dart';
 import 'sony_bravia_remote_screen.dart';
 
 class DevicesScreen extends StatefulWidget {
-  const DevicesScreen({super.key, this.mediaUri, this.mediaTitle});
+  const DevicesScreen({super.key, this.mediaUri, this.mediaTitle, this.mediaMimeType});
   final Uri? mediaUri;
   final String? mediaTitle;
+  final String? mediaMimeType;
   @override
   State<DevicesScreen> createState() => _DevicesScreenState();
 }
@@ -26,6 +27,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
   String? _error;
   final Map<String, bool?> _reachability = {};
   String? _checkingAddress;
+  String? _transmittingAddress;
 
   @override
   void initState() { super.initState(); _scan(); }
@@ -76,13 +78,17 @@ class _DevicesScreenState extends State<DevicesScreen> {
 
   Future<void> _transmitDlna(CastDevice device) async {
     final media = widget.mediaUri;
-    if (media == null) return;
+    if (media == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nenhuma URL direta de mídia foi selecionada para transmissão.')));
+      return;
+    }
+    setState(() => _transmittingAddress = device.address);
     try {
       await _dlna.connect(device);
-      await _dlna.play(device, media, title: widget.mediaTitle);
+      await _dlna.play(device, media, title: widget.mediaTitle, mimeType: widget.mediaMimeType);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Comando de reprodução enviado para ${device.name}.')),
+          SnackBar(content: Text('A TV ${device.name} confirmou estado de reprodução.')),
         );
       }
     } catch (error) {
@@ -91,6 +97,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
           SnackBar(content: Text('Falha na transmissão DLNA: $error')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _transmittingAddress = null);
     }
   }
 
@@ -193,9 +201,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: () => _transmitDlna(device),
-                    icon: const Icon(Icons.cast),
-                    label: const Text('Transmitir via DLNA'),
+                    onPressed: _transmittingAddress == device.address ? null : () => _transmitDlna(device),
+                    icon: _transmittingAddress == device.address ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cast),
+                    label: Text(_transmittingAddress == device.address ? 'Enviando e aguardando TV…' : 'Transmitir via DLNA'),
                   ),
                 ),
               if (device.name.toLowerCase().contains('lg') ||
