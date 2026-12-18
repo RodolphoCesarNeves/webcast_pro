@@ -43,6 +43,26 @@ class BrowserNavigationPolicy {
     return normalized;
   }
 
+  static bool isGoogleDomain(String host) {
+    final normalized = host.toLowerCase().replaceFirst(RegExp(r'\\.
+    if (siteHost == null || siteHost.isEmpty) return true;
+    final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
+    if (host.isEmpty) return false;
+    final boundary = siteBoundary(siteHost);
+    return host == boundary || host == 'www.$boundary' || host.endsWith('.$boundary');
+  }
+
+  static bool isBlockedAdUrl(String rawUrl) {
+    final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
+    if (host.isEmpty) return false;
+    return blockedAdDomains.any((domain) =>
+        host == domain || host.endsWith('.$domain'));
+  }
+}
+), '');
+    return normalized == 'google.com' || normalized.endsWith('.google.com') || normalized == 'google.com.br' || normalized.endsWith('.google.com.br') || normalized == 'googleapis.com' || normalized.endsWith('.googleapis.com');
+  }
+
   static bool staysWithinSite(String rawUrl, String? siteHost) {
     if (siteHost == null || siteHost.isEmpty) return true;
     final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
