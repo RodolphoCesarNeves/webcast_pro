@@ -172,7 +172,7 @@ class MediaListScreen extends StatelessWidget {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => GoogleCastPickerScreen(
                       media: uri,
                       title: item.title,
-                      contentType: item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL' : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null,
+                      contentType: item.mimeType ?? (item.kind.toUpperCase() == 'HLS' ? 'application/x-mpegURL' : item.kind.toUpperCase() == 'DASH' ? 'application/dash+xml' : null),
                     )));
                   }
                 }
