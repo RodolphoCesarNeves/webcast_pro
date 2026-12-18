@@ -107,6 +107,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _web.loadRequest(uri);
       return;
     }
+    if (message.startsWith('WEBCAST_BLOB_MSE:')) {
+      _showMessage('Player dinâmico detectado (blob/MSE). O endereço interno não é uma URL direta; procurando manifesto ou fonte exportável.');
+      return;
+    }
+    if (message.startsWith('WEBCAST_EMBEDDED_PLAYER:')) {
+      _showMessage('Player incorporado detectado. Se estiver em outro domínio, o navegador não pode inspecionar seu conteúdo interno.');
+      return;
+    }
     const mediaPrefix = 'WEBCAST_MEDIA_RESOURCE:';
     if (message.startsWith(mediaPrefix)) {
       final separator = message.indexOf('|', mediaPrefix.length);
@@ -253,16 +261,30 @@ class _BrowserScreenState extends State<BrowserScreen> {
             catch(e) {}
           });
         }
-        function detectProtectedPlayers() {
+        var reportedBlobPlayers = Object.create(null);
+        var reportedFrames = Object.create(null);
+        function detectDynamicPlayers() {
           document.querySelectorAll('video').forEach(function(video) {
             var source = video.currentSrc || video.src || '';
-            if (source.indexOf('blob:') === 0 || (!source && video.readyState > 0)) {
-              try { WebCastChannel.postMessage('WEBCAST_PROTECTED_MEDIA:' + document.title + '|' + location.href); } catch(e) {}
+            if (source.indexOf('blob:') === 0 && !reportedBlobPlayers[source]) {
+              reportedBlobPlayers[source] = true;
+              try { WebCastChannel.postMessage('WEBCAST_BLOB_MSE:' + document.title + '|' + location.href); } catch(e) {}
             }
+          });
+          document.querySelectorAll('iframe').forEach(function(frame) {
+            var frameUrl = frame.src || frame.getAttribute('src') || '';
+            if (!frameUrl || frameUrl.indexOf('http') !== 0) return;
+            try {
+              var frameOrigin = new URL(frameUrl, location.href).origin;
+              if (frameOrigin !== location.origin && !reportedFrames[frameUrl]) {
+                reportedFrames[frameUrl] = true;
+                WebCastChannel.postMessage('WEBCAST_EMBEDDED_PLAYER:' + frameUrl);
+              }
+            } catch(e) {}
           });
         }
         scanFrames(document);
-        detectProtectedPlayers();
+        detectDynamicPlayers();
         new MutationObserver(function(records) {
           records.forEach(function(record) {
             if (record.type === 'attributes') {
@@ -275,7 +297,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             });
           });
           scanFrames(document);
-          detectProtectedPlayers();
+          detectDynamicPlayers();
         }).observe(document.documentElement, {
           childList:true, subtree:true, attributes:true,
           attributeFilter:['src','type']
@@ -286,7 +308,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           }, true);
         });
         // Some SPA players replace currentSrc without inserting a new DOM node.
-        window.setInterval(function() { scan(document); }, 1500);
+        window.setInterval(function() { scan(document); detectDynamicPlayers(); }, 1500);
       })();
     ''';
 
