@@ -190,7 +190,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       (function() {
         if (window.__webcastSnifferInstalled) return;
         window.__webcastSnifferInstalled = true;
-        var seen = Object.create(null);
+        var seen = Object.create(null);\n        var seenCount = 0;
         function report(u, mime, title) {
           try {
             if (!u || typeof u !== 'string') return;
