@@ -93,9 +93,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
   void _handleWebCastMessage(String message) {
     const prefix = 'WEBCAST_USER_NAVIGATION:';
     if (message.startsWith(prefix)) {
+      final current = Uri.tryParse(_address.text);
       final uri = BrowserNavigationPolicy.normalizeAddress(message.substring(prefix.length));
-      if (uri == null) return;
+      if (current == null ||
+          !BrowserNavigationPolicy.isGoogleDomain(current.host) ||
+          uri == null ||
+          BrowserNavigationPolicy.isBlockedAdUrl(uri.toString())) {
+        return;
+      }
       _userApprovedNavigationUrl = uri.toString();
+      _allowedSiteHost = BrowserNavigationPolicy.siteBoundary(uri.host);
       _web.loadRequest(uri);
       return;
     }
@@ -135,7 +142,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
           var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
           if (!link || link.hasAttribute('download')) return;
           var href = link.href || '';
-          if (!/^https?:\\/\\//i.test(href)) return;
+          if (href.indexOf('http://') !== 0 && href.indexOf('https://') !== 0) return;
+          var host = (location.hostname || '').toLowerCase();
+          var googleOrigin = host === 'google.com' || host.endsWith('.google.com') ||
+            host === 'google.com.br' || host.endsWith('.google.com.br') ||
+            host === 'googleapis.com' || host.endsWith('.googleapis.com');
+          if (!googleOrigin) return;
+          try {
+            var target = new URL(href);
+            if (target.hostname === 'www.google.com' || target.hostname === 'google.com' || target.hostname === 'www.google.com.br' || target.hostname === 'google.com.br') {
+              var destination = target.searchParams.get('q') || target.searchParams.get('url') || target.searchParams.get('adurl');
+              if (destination && (destination.indexOf('http://') === 0 || destination.indexOf('https://') === 0)) href = destination;
+            }
+          } catch(e) {}
           event.preventDefault();
           try { WebCastChannel.postMessage('WEBCAST_USER_NAVIGATION:' + href); } catch(e) {}
         }, true);
@@ -213,7 +232,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
           scanFrames(document);
           scanPerformanceResources();
         }).observe(document.documentElement, {childList:true, subtree:true});
-        window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
         window.addEventListener('load', function() { scan(document); scanFrames(document); scanPerformanceResources(); }, true);
         ['play','loadedmetadata','canplay'].forEach(function(name) {
           document.addEventListener(name, function(e) {
@@ -391,7 +409,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.cast, color: connected ? Colors.green : null),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen())),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _media.isNotEmpty
+                  ? MediaListScreen(items: List<MediaItem>.unmodifiable(_media), protectedMediaDetected: _protectedMediaDetected)
+                  : const DevicesScreen())),
               );
             },
           ),

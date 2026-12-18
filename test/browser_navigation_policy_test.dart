@@ -38,6 +38,8 @@ void main() {
       expect(BrowserNavigationPolicy.isGoogleDomain('www.google.com'), isTrue);
       expect(BrowserNavigationPolicy.isGoogleDomain('google.com.br'), isTrue);
       expect(BrowserNavigationPolicy.isGoogleDomain('google.com.evil.test'), isFalse);
+      expect(BrowserNavigationPolicy.isGoogleDomain('evilgoogle.com'), isFalse);
+      expect(BrowserNavigationPolicy.isGoogleDomain('mail.google.com.br'), isTrue);
     });
     test('blocks unrelated and deceptive suffix domains', () {
       expect(BrowserNavigationPolicy.staysWithinSite('https://melbet-9820.pro/register', 'futemax.academy'), isFalse);
