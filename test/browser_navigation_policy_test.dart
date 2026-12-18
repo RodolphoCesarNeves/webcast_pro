@@ -34,6 +34,11 @@ void main() {
       expect(BrowserNavigationPolicy.staysWithinSite('https://cdn.futemax.academy/video.mp4', 'futemax.academy'), isTrue);
       expect(BrowserNavigationPolicy.staysWithinSite('https://www.futemax.academy/', 'www.futemax.academy'), isTrue);
     });
+    test('recognizes Google domains but rejects lookalikes', () {
+      expect(BrowserNavigationPolicy.isGoogleDomain('www.google.com'), isTrue);
+      expect(BrowserNavigationPolicy.isGoogleDomain('google.com.br'), isTrue);
+      expect(BrowserNavigationPolicy.isGoogleDomain('google.com.evil.test'), isFalse);
+    });
     test('blocks unrelated and deceptive suffix domains', () {
       expect(BrowserNavigationPolicy.staysWithinSite('https://melbet-9820.pro/register', 'futemax.academy'), isFalse);
       expect(BrowserNavigationPolicy.staysWithinSite('https://futemax.academy.evil.test/', 'futemax.academy'), isFalse);
