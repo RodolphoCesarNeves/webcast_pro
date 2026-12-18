@@ -157,6 +157,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
       }
       return;
     }
+    const candidatePrefix = 'WEBCAST_MEDIA_CANDIDATE:';
+    if (message.startsWith(candidatePrefix)) {
+      final separator = message.indexOf('|', candidatePrefix.length);
+      if (separator > candidatePrefix.length) {
+        final reason = message.substring(candidatePrefix.length, separator);
+        _captureCandidate(message.substring(separator + 1), reason);
+      }
+      return;
+    }
     _capture(message);
   }
 
@@ -179,6 +188,18 @@ class _BrowserScreenState extends State<BrowserScreen> {
       return;
     }
     final item = _sniffer.parse(url, pageUrl: _address.text, mimeType: mimeType);
+    if (item != null && mounted && !_media.any((m) => m.url == item.url)) {
+      setState(() => _media.add(item));
+    }
+  }
+
+  void _captureCandidate(String url, String reason) {
+    final item = _sniffer.parse(
+      url,
+      pageUrl: _address.text,
+      title: 'Fluxo de mídia detectado · $reason',
+      allowUnknownStream: true,
+    );
     if (item != null && mounted && !_media.any((m) => m.url == item.url)) {
       setState(() => _media.add(item));
     }
@@ -270,12 +291,50 @@ class _BrowserScreenState extends State<BrowserScreen> {
             WebCastChannel.postMessage('WEBCAST_MEDIA_RESOURCE:' + type + '|' + key);
           } catch(e) {}
         }
+        function reportVideoCandidate(value, mime, reason) {
+          try {
+            if (!value || typeof value !== 'string') return;
+            var absolute = new URL(value, location.href);
+            if (absolute.protocol !== 'http:' && absolute.protocol !== 'https:') return;
+            var type = (mime || '').split(';')[0].trim().toLowerCase();
+            var known = type.indexOf('video/') === 0 ||
+              type === 'application/vnd.apple.mpegurl' ||
+              type === 'application/x-mpegurl' || type === 'application/dash+xml';
+            if (known || hasKnownMediaExtension(absolute.href)) {
+              report(absolute.href, type, document.title);
+              return;
+            }
+            var key = absolute.href;
+            if (seen['candidate:' + key]) return;
+            seen['candidate:' + key] = true;
+            WebCastChannel.postMessage('WEBCAST_MEDIA_CANDIDATE:' + reason + '|' + key);
+          } catch(e) {}
+        }
+        function hasKnownMediaExtension(value) {
+          var candidate = String(value || '').toLowerCase();
+          for (var pass = 0; pass < 3; pass++) {
+            if (['.mp4', '.m4v', '.mov', '.webm', '.m3u8', '.mpd'].some(function(ext) {
+              return candidate.indexOf(ext) !== -1;
+            })) return true;
+            try {
+              var decoded = decodeURIComponent(candidate);
+              if (decoded === candidate) break;
+              candidate = decoded;
+            } catch(e) { break; }
+          }
+          return false;
+        }
         function inspectVideo(video) {
           if (!video) return;
-          report(video.currentSrc, video.getAttribute('type') || video.type, document.title);
-          report(video.src, video.getAttribute('type') || video.type, document.title);
+          var mime = video.getAttribute('type') || video.type || '';
+          report(video.currentSrc, mime, document.title);
+          report(video.src, mime, document.title);
+          // HTMLMediaElement.currentSrc can be a valid extensionless HTTP URL.
+          // Keep it as a candidate instead of dropping it for lacking MIME/extension.
+          reportVideoCandidate(video.currentSrc || video.src, mime, 'elemento video');
           if (video.querySelectorAll) video.querySelectorAll('source').forEach(function(s) {
             report(s.src || s.getAttribute('src'), s.type, document.title);
+            reportVideoCandidate(s.src || s.getAttribute('src'), s.type, 'source HTML5');
           });
         }
         function scan(root) {
@@ -285,6 +344,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
           root.querySelectorAll('source').forEach(function(s) {
             report(s.src || s.getAttribute('src'), s.type, document.title);
           });
+        }
+        // Resource Timing exposes the requested URL and initiator type even
+        // when the server uses extensionless endpoints. It does not expose
+        // response bodies or reliable MIME for cross-origin resources.
+        function scanMediaResources() {
+          try {
+            performance.getEntriesByType('resource').forEach(function(entry) {
+              if (entry.initiatorType !== 'video' && entry.initiatorType !== 'audio') return;
+              reportVideoCandidate(entry.name, '', 'requisição ' + entry.initiatorType);
+            });
+          } catch(e) {}
         }
         // Capture media manifests and files requested by fetch-based players (HLS.js/DASH.js).
         function manifestKind(url, mime) {
@@ -353,6 +423,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           };
         }
         scan(document);
+        scanMediaResources();
         function scanFrames(root) {
           if (!root || !root.querySelectorAll) return;
           root.querySelectorAll('iframe').forEach(function(frame) {
@@ -419,7 +490,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           }, true);
         });
         // Some SPA players replace currentSrc without inserting a new DOM node.
-        window.setInterval(function() { scan(document); detectDynamicPlayers(); }, 1500);
+        window.setInterval(function() { scan(document); scanMediaResources(); detectDynamicPlayers(); }, 1500);
       })();
     ''';
 
