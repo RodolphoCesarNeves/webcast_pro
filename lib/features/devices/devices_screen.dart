@@ -77,6 +77,24 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
 
+  Future<void> _selectDlnaForMse(CastDevice device) async {
+    try {
+      await _dlna.connect(device);
+      TvConnectionStatus.selectReceiver(device);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${device.name} selecionada para receber mídia reconstruída via DLNA.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível selecionar esta TV para DLNA: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _transmitDlna(CastDevice device) async {
     final media = widget.mediaUri;
     if (media == null) {
@@ -198,6 +216,15 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     ),
                     icon: const Icon(Icons.settings_remote),
                     label: const Text('Abrir controle Sony BRAVIA'),
+                  ),
+                ),
+              if (widget.mediaUri == null && _dlna.supports(device))
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _selectDlnaForMse(device),
+                    icon: const Icon(Icons.cast_connected),
+                    label: const Text('Selecionar para mídia MSE'),
                   ),
                 ),
               if (widget.mediaUri != null && _dlna.supports(device))
