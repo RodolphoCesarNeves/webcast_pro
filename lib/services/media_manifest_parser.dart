@@ -28,8 +28,44 @@ class MediaStreamVariant {
 /// Parses public HLS/DASH metadata only. It does not fetch segments, decrypt
 /// content, or bypass authentication/DRM. The manifest URL remains the
 /// canonical playback candidate when no selectable variants are advertised.
+class HlsMediaPlaylistInfo {
+  const HlsMediaPlaylistInfo({
+    required this.segmentCount,
+    required this.targetDurationSeconds,
+    required this.isLive,
+    required this.hasEndList,
+    required this.hasEncryptionKeyTag,
+  });
+
+  final int segmentCount;
+  final double? targetDurationSeconds;
+  final bool isLive;
+  final bool hasEndList;
+  /// Diagnostic only. The parser never decrypts or removes encryption.
+  final bool hasEncryptionKeyTag;
+}
+
+/// Parses HLS/DASH metadata without fetching segments or bypassing access controls.
 class MediaManifestParser {
   const MediaManifestParser();
+
+  HlsMediaPlaylistInfo inspectHlsMediaPlaylist(String source) {
+    final lines = source.split(RegExp(r'\\r?\\n')).map((line) => line.trim()).toList();
+    final segments = lines.where((line) => line.isNotEmpty && !line.startsWith('#')).length;
+    final target = lines.where((line) => line.startsWith('#EXT-X-TARGETDURATION:'))
+        .map((line) => double.tryParse(line.substring('#EXT-X-TARGETDURATION:'.length).trim()))
+        .whereType<double>().firstOrNull;
+    final endList = lines.any((line) => line == '#EXT-X-ENDLIST');
+    final encrypted = lines.any((line) => line.startsWith('#EXT-X-KEY:') &&
+        !line.contains('METHOD=NONE'));
+    return HlsMediaPlaylistInfo(
+      segmentCount: segments,
+      targetDurationSeconds: target,
+      isLive: !endList,
+      hasEndList: endList,
+      hasEncryptionKeyTag: encrypted,
+    );
+  }
 
   List<MediaStreamVariant> parseHls(String source, Uri manifestUri) {
     final lines = source.split(RegExp(r'\r?\n')).map((line) => line.trim()).toList();
@@ -43,7 +79,7 @@ class MediaManifestParser {
         next++;
       }
       if (next >= lines.length) continue;
-      final uri = _resolve(manifestUri, lines[next]);
+      final uri = _resolveHls(manifestUri, lines[next]);
       if (uri == null) continue;
       final resolution = attributes['RESOLUTION']?.split('x');
       variants.add(MediaStreamVariant(
@@ -113,6 +149,22 @@ class MediaManifestParser {
       }
     }
     return variants;
+  }
+
+  Uri? _resolveHls(Uri base, String reference) {
+    final resolved = _resolve(base, reference);
+    if (resolved == null || resolved.hasQuery || !base.hasQuery ||
+        resolved.host != base.host || resolved.scheme != base.scheme) {
+      return resolved;
+    }
+    // Signed CDN master-playlist URLs commonly carry the access token in the
+    // query string while child variant URIs are relative. Preserve that query
+    // only for same-origin relative children; never leak it to another host.
+    final referenceUri = Uri.tryParse(reference.trim());
+    if (referenceUri == null || referenceUri.hasScheme || referenceUri.hasAuthority) {
+      return resolved;
+    }
+    return resolved.replace(query: base.query);
   }
 
   Uri? _resolve(Uri base, String reference) {
