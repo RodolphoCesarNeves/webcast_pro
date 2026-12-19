@@ -261,10 +261,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ? TvConnectionStatus.activeReceiver.value
               : null);
       if (receiver != null) {
-        if (receiver == null) {
-          _showMessage('Selecione primeiro uma TV DLNA na tela Dispositivos.');
-          return;
-        }
         final dlna = DlnaAdapter();
         try {
           await dlna.connect(receiver);
