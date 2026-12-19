@@ -19,7 +19,7 @@ void main() {
           request.response.statusCode = request.headers.value(HttpHeaders.rangeHeader) == 'bytes=1-2'
               ? HttpStatus.partialContent : HttpStatus.ok;
           request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
-          request.response.headers.contentRange = 'bytes 1-2/4';
+          request.response.headers.set(HttpHeaders.contentRangeHeader, 'bytes 1-2/4');
           request.response.add(utf8.encode('AT'));
         } else {
           request.response.statusCode = HttpStatus.notFound;
