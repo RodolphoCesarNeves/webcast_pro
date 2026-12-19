@@ -15,8 +15,8 @@ void main() {
     finally { await dir.delete(recursive: true); }
   });
   test('retains and clears the active DLNA receiver', () {
-    const receiver = CastDevice(name: 'Living Room TV', address: '192.168.1.50', port: 1400,
-      protocol: 'upnp:rootdevice', location: 'http://192.168.1.50:1400/device.xml');
+    final receiver = CastDevice(name: 'Living Room TV', address: '192.168.1.50', port: 1400,
+      protocol: 'upnp:rootdevice', location: Uri.parse('http://192.168.1.50:1400/device.xml'));
     TvConnectionStatus.selectReceiver(receiver);
     expect(TvConnectionStatus.selectedReceiver.value?.address, receiver.address);
     TvConnectionStatus.connected(device: receiver.name, protocol: 'DLNA', receiver: receiver);
