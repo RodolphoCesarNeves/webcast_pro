@@ -22,9 +22,9 @@ void main() {
       expect(items, hasLength(3));
       expect(items.first.kind, 'HLS');
       expect(items.first.url, 'https://cdn.example/live/master.m3u8?token=abc');
-      expect(items[1].url, 'https://cdn.example/live/720/index.m3u8');
+      expect(items[1].url, 'https://cdn.example/live/720/index.m3u8?token=abc');
       expect(items[1].title, 'HLS · 720p');
-      expect(items[2].url, 'https://cdn.example/480/index.m3u8');
+      expect(items[2].url, 'https://cdn.example/480/index.m3u8?token=abc');
       expect(items.every((item) => item.pageUrl == 'https://site.example/watch'), isTrue);
     });
 

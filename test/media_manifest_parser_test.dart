@@ -21,6 +21,43 @@ void main() {
       expect(variants.last.url.toString(), 'https://cdn.example/480/index.m3u8');
     });
 
+    test('preserves signed query parameters on same-origin relative variants', () {
+      final variants = parser.parseHls('''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=1800000,RESOLUTION=1280x720
+720/index.m3u8
+''', Uri.parse('https://cdn.example/hls/master.m3u8?token=abc&expires=123'));
+      expect(variants, hasLength(1));
+      expect(variants.single.url.toString(),
+          'https://cdn.example/hls/720/index.m3u8?token=abc&expires=123');
+    });
+
+    test('does not leak signed query parameters to cross-origin variants', () {
+      final variants = parser.parseHls('''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=1800000
+https://other.example/720/index.m3u8
+''', Uri.parse('https://cdn.example/master.m3u8?token=secret'));
+      expect(variants.single.url.toString(), 'https://other.example/720/index.m3u8');
+    });
+
+    test('inspects media playlist segments, live state and encryption metadata', () {
+      final info = parser.inspectHlsMediaPlaylist('''
+#EXTM3U
+#EXT-X-TARGETDURATION:6
+#EXT-X-KEY:METHOD=AES-128,URI="key.bin"
+#EXTINF:6.0,
+seg-001.ts
+#EXTINF:5.5,
+seg-002.ts
+''');
+      expect(info.segmentCount, 2);
+      expect(info.targetDurationSeconds, 6);
+      expect(info.isLive, isTrue);
+      expect(info.hasEndList, isFalse);
+      expect(info.hasEncryptionKeyTag, isTrue);
+    });
+
     test('returns no selectable variants for a media playlist', () {
       expect(parser.parseHls('''
 #EXTM3U
