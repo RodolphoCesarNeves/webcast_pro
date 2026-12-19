@@ -43,6 +43,10 @@ jobs:
               mkdir -p "$custom_dir/app/src/main/res/drawable"
               cp android/app/src/main/res/drawable/ic_webcast_tv.xml "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml"
             fi
+            if [ -f android/app/src/main/kotlin/com/rodolpho/webcastpro/MainActivity.kt ]; then
+              mkdir -p "$custom_dir/app/src/main/kotlin/com/rodolpho/webcastpro"
+              cp android/app/src/main/kotlin/com/rodolpho/webcastpro/MainActivity.kt "$custom_dir/app/src/main/kotlin/com/rodolpho/webcastpro/MainActivity.kt"
+            fi
             flutter create --platforms=android --org com.rodolpho.webcastpro --project-name webcast_pro /tmp/webcast_android_scaffold
             rm -rf android
             cp -a /tmp/webcast_android_scaffold/android ./android
@@ -51,6 +55,10 @@ jobs:
             fi
             if [ -f "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" ]; then
               cp "$custom_dir/app/src/main/res/drawable/ic_webcast_tv.xml" android/app/src/main/res/drawable/ic_webcast_tv.xml
+            fi
+            if [ -f "$custom_dir/app/src/main/kotlin/com/rodolpho/webcastpro/MainActivity.kt" ]; then
+              mkdir -p android/app/src/main/kotlin/com/rodolpho/webcastpro
+              cp "$custom_dir/app/src/main/kotlin/com/rodolpho/webcastpro/MainActivity.kt" android/app/src/main/kotlin/com/rodolpho/webcastpro/MainActivity.kt
             fi
           fi
       - name: Preinstall Android NDK with retry
