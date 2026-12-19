@@ -12,11 +12,13 @@ class MediaBridgeRemuxer {
   static const _channel = MethodChannel('webcast_pro/media_remux');
 
   Future<MediaBridgeRemuxResult> remux(List<File> trackFiles) async {
-    if (!Platform.isAndroid) throw UnsupportedError('Reconstrução MSE disponível apenas no Android.');
+    // Validate caller input before checking the platform so deterministic input
+    // errors remain testable on host platforms (CI/Linux, desktop).
     if (trackFiles.isEmpty || trackFiles.length > 8) throw ArgumentError('Informe entre 1 e 8 trilhas.');
     for (final file in trackFiles) {
       if (!await file.exists() || await file.length() == 0) throw FormatException('Trilha ausente ou vazia: ${file.path}');
     }
+    if (!Platform.isAndroid) throw UnsupportedError('Reconstrução MSE disponível apenas no Android.');
     final dir = await getTemporaryDirectory();
     final output = File('${dir.path}/webcast_mse_remux_${DateTime.now().microsecondsSinceEpoch}.mp4');
     final response = await _channel.invokeMapMethod<String, dynamic>('remuxMseTracks', {
