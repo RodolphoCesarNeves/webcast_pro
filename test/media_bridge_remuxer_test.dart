@@ -17,10 +17,13 @@ void main() {
   test('retains and clears the active DLNA receiver', () {
     const receiver = CastDevice(name: 'Living Room TV', address: '192.168.1.50', port: 1400,
       protocol: 'upnp:rootdevice', location: 'http://192.168.1.50:1400/device.xml');
+    TvConnectionStatus.selectReceiver(receiver);
+    expect(TvConnectionStatus.selectedReceiver.value?.address, receiver.address);
     TvConnectionStatus.connected(device: receiver.name, protocol: 'DLNA', receiver: receiver);
     expect(TvConnectionStatus.activeReceiver.value?.address, receiver.address);
     expect(TvConnectionStatus.activeProtocol.value, 'DLNA');
     TvConnectionStatus.disconnected();
     expect(TvConnectionStatus.activeReceiver.value, isNull);
+    expect(TvConnectionStatus.selectedReceiver.value, isNull);
   });
 }
