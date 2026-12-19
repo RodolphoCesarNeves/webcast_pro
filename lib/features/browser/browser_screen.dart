@@ -14,6 +14,7 @@ import '../../services/media_bridge_http_server.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
+import '../../services/drivers/dlna_adapter.dart';
 import '../../services/tv_connection_status.dart';
 import '../media/media_list_screen.dart';
 import 'library_screen.dart';
@@ -255,8 +256,25 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (files.isEmpty) throw const FormatException('Nenhum fragmento MSE foi capturado. Reproduza o vídeo na página e tente novamente.');
       final remuxed = await MediaBridgeRemuxer().remux(files);
       final uri = await _bridgeServer.start(file: remuxed.file, contentType: 'video/mp4');
+      final protocol = TvConnectionStatus.activeProtocol.value?.toLowerCase();
+      if (protocol == 'dlna') {
+        final receiver = TvConnectionStatus.activeReceiver.value;
+        if (receiver == null) {
+          _showMessage('A sessão DLNA está sem o dispositivo selecionado. Abra Dispositivos, selecione a TV e conecte novamente.');
+          return;
+        }
+        final dlna = DlnaAdapter();
+        try {
+          await dlna.connect(receiver);
+          await dlna.play(receiver, uri, title: 'WebCast Pro · mídia reconstruída', mimeType: 'video/mp4');
+          _showMessage('Mídia reconstruída e confirmada em reprodução via DLNA.');
+        } finally {
+          dlna.close();
+        }
+        return;
+      }
       if (!GoogleCastSenderAdapter().isConnected) {
-        _showMessage('MP4 reconstruído (${(remuxed.bytes / 1024 / 1024).toStringAsFixed(1)} MiB). Conecte um dispositivo Google Cast e tente transmitir novamente.');
+        _showMessage('MP4 reconstruído (${(remuxed.bytes / 1024 / 1024).toStringAsFixed(1)} MiB). Conecte uma TV via Google Cast ou DLNA e tente novamente.');
         return;
       }
       await GoogleCastSenderAdapter().play(uri, title: 'WebCast Pro · mídia reconstruída', contentType: 'video/mp4');
