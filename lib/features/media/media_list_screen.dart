@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../domain/media_item.dart';
@@ -5,8 +6,9 @@ import '../devices/devices_screen.dart';
 import '../devices/google_cast_picker_screen.dart';
 import '../player/player_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
+import '../../services/hls_relay_proxy.dart';
 
-class MediaListScreen extends StatelessWidget {
+class MediaListScreen extends StatefulWidget {
   const MediaListScreen({
     super.key,
     required this.items,
@@ -17,6 +19,47 @@ class MediaListScreen extends StatelessWidget {
   final List<MediaItem> items;
   final bool protectedMediaDetected;
   final List<String> bridgeDiagnostics;
+
+  @override
+  State<MediaListScreen> createState() => _MediaListScreenState();
+}
+
+class _MediaListScreenState extends State<MediaListScreen> {
+  HlsRelayProxy? _hlsRelay;
+  Uri? _relayedSource;
+
+  @override
+  void dispose() {
+    _hlsRelay?.dispose();
+    super.dispose();
+  }
+
+  Future<Uri> _prepareReceiverUri(MediaItem item) async {
+    final source = Uri.tryParse(item.url);
+    if (source == null || !const ['http', 'https'].contains(source.scheme)) {
+      throw const FormatException('URL de mídia inválida.');
+    }
+    if (item.kind.toUpperCase() != 'HLS') return source;
+    if (_relayedSource == source && _hlsRelay?.localManifestUri != null) return _hlsRelay!.localManifestUri!;
+    await _hlsRelay?.dispose();
+    final interfaces = await NetworkInterface.list(includeLoopback: false, type: InternetAddressType.IPv4);
+    final addresses = interfaces.expand((network) => network.addresses)
+        .where((address) => !address.isLoopback && !address.isLinkLocal);
+    final advertisedHost = addresses.isEmpty ? null : addresses.first.address;
+    if (advertisedHost == null) {
+      throw const SocketException('Não foi possível identificar o IPv4 do celular na rede local.');
+    }
+    final relay = HlsRelayProxy(allowedHosts: {source.host});
+    try {
+      final local = await relay.start(manifestUri: source, advertisedHost: advertisedHost);
+      _hlsRelay = relay;
+      _relayedSource = source;
+      return local;
+    } catch (_) {
+      await relay.dispose();
+      rethrow;
+    }
+  }
 
   String? _castContentType(MediaItem item) {
     switch (item.kind.toUpperCase()) {
@@ -35,8 +78,14 @@ class MediaListScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final sender = GoogleCastSenderAdapter();
-    final uri = Uri.tryParse(item.url);
-    if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
+    Uri uri;
+    try {
+      uri = await _prepareReceiverUri(item);
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Não foi possível preparar a mídia para a TV: $error')));
+      return;
+    }
+    if (!const ['http', 'https'].contains(uri.scheme)) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Este vídeo não possui uma URL HTTP/HTTPS direta para transmissão.')),
       );
@@ -64,12 +113,12 @@ class MediaListScreen extends StatelessWidget {
   }
 
   Future<void> _handleCastButton(BuildContext context) async {
-    if (items.isEmpty) {
+    if (widget.items.isEmpty) {
       _showCastStatus(context);
       return;
     }
-    if (items.length == 1) {
-      await _openPreferredPlayback(context, items.first);
+    if (widget.items.length == 1) {
+      await _openPreferredPlayback(context, widget.items.first);
       return;
     }
     final selected = await showModalBottomSheet<MediaItem>(
@@ -78,7 +127,7 @@ class MediaListScreen extends StatelessWidget {
         shrinkWrap: true,
         children: [
           const ListTile(title: Text('Escolha o vídeo para transmitir')),
-          ...items.map((item) => ListTile(
+          ...widget.items.map((item) => ListTile(
             leading: const Icon(Icons.cast),
             title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(item.kind),
@@ -125,7 +174,7 @@ class MediaListScreen extends StatelessWidget {
       ],
     ),
     body: Column(children: [
-      if (bridgeDiagnostics.isNotEmpty)
+      if (widget.bridgeDiagnostics.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           child: Card(
@@ -137,7 +186,7 @@ class MediaListScreen extends StatelessWidget {
                   const Text('Diagnóstico MSE · Media Source Extensions',
                     style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
-                  ...bridgeDiagnostics.map((line) => Padding(
+                  ...widget.bridgeDiagnostics.map((line) => Padding(
                     padding: const EdgeInsets.only(bottom: 3),
                     child: Text(line, style: Theme.of(context).textTheme.bodySmall),
                   )),
@@ -151,7 +200,7 @@ class MediaListScreen extends StatelessWidget {
             ),
           ),
         ),
-      if (protectedMediaDetected)
+      if (widget.protectedMediaDetected)
         const Padding(
           padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
           child: Card(
@@ -167,15 +216,15 @@ class MediaListScreen extends StatelessWidget {
             ),
           ),
         ),
-      Expanded(child: items.isEmpty
+      Expanded(child: widget.items.isEmpty
         ? Center(child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(protectedMediaDetected
+            child: Text(widget.protectedMediaDetected
                 ? 'Player em execução detectado, mas sem URL de mídia direta exportável. O WebCast Pro ainda não conseguiu obter uma fonte que possa ser enviada à TV.'
                 : 'Nenhuma mídia direta detectada nesta página. Alguns sites usam DRM, blob ou segmentos protegidos.'),
           ))
-        : ListView.builder(itemCount: items.length, itemBuilder: (context, index) {
-          final item = items[index];
+        : ListView.builder(itemCount: widget.items.length, itemBuilder: (context, index) {
+          final item = widget.items[index];
           return ListTile(
             leading: const CircleAvatar(child: Icon(Icons.movie)),
             title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -192,7 +241,11 @@ class MediaListScreen extends StatelessWidget {
                 if (v == 'play') {
                   Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(item: item)));
                 } else if (v == 'dlna') {
-                  final uri = Uri.tryParse(item.url);
+                  Uri? uri;
+                  try { uri = await _prepareReceiverUri(item); } catch (error) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha ao preparar relay HLS: $error')));
+                  }
+                  if (!context.mounted) return;
                   if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
                     _showCastStatus(context);
                   } else {
@@ -210,7 +263,15 @@ class MediaListScreen extends StatelessWidget {
                     );
                   }
                 } else if (v == 'cast') {
-                  final uri = Uri.tryParse(item.url);
+                  Uri? uri;
+                  try { uri = await _prepareReceiverUri(item); } catch (error) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Falha ao preparar relay HLS: $error')),
+                      );
+                    }
+                  }
+                  if (!context.mounted) return;
                   if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
                     _showCastStatus(context);
                   } else {

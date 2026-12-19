@@ -21,7 +21,7 @@ flowchart TD
  Drivers --> DLNA[UPnP AVTransport SOAP]
  Drivers --> LG[LG webOS SSAP]
  Drivers --> Roku[Roku ECP legacy]
- UI --> Proxy[HTTP Proxy Local]
+ UI --> Proxy[HTTP Proxy / HLS Relay Local]
  Proxy --> Origin[Servidor de mídia remoto]
 ```
 
@@ -31,7 +31,8 @@ flowchart TD
 3. Abra a lista de mídia detectada.
 4. Tente reproduzir um formato compatível no player interno.
 5. Busque dispositivos SSDP na mesma rede.
-6. A transmissão só estará disponível quando houver um driver implementado para o protocolo do dispositivo.
+6. Ao transmitir HLS para Google Cast ou DLNA, o app inicia o relay local e entrega à TV a URL HTTP do celular; MP4/WebM/DASH continuam no fluxo direto.
+7. A transmissão só estará disponível quando houver um driver implementado para o protocolo do dispositivo.
 
 ## Matriz de compatibilidade e limitações
 
@@ -57,7 +58,9 @@ A identificação de fabricante/modelo é feita pelos cabeçalhos SSDP e, quando
 - Sony BRAVIA: o driver IP Control consulta estado/identificação via JSON-RPC em `/sony/system` e envia teclas via SOAP IRCC em `/sony/IRCC`. Ative IP Control nas configurações de rede da TV e informe a PSK configurada no aplicativo. O controle remoto IRCC não substitui Google Cast/DLNA para reprodução de mídia. Consulte a documentação oficial Sony: https://pro-bravia.sony.net/remote-display-control/ircc-ip/ e https://pro-bravia.sony.net/remote-display-control/rest-api/guide/.
 - Roku ECP é mantido como driver legado, mas a documentação Roku atual informa restrições a comandos ECP enviados por plataformas de terceiros. Não prometer controle remoto universal nem ignorar as regras da plataforma; validar por modelo e versão do sistema.
 - DLNA implementa descoberta da descrição UPnP, localização do serviço AVTransport, SOAP SetAVTransportURI, Play, Pause e Stop, com metadados DIDL-Lite. O receptor precisa aceitar o codec, MIME e URL remota.
-- Proxy atual encaminha HTTP, cabeçalhos e Range; ainda não reescreve manifests HLS/DASH nem resolve autenticação proprietária, DRM ou tokens expirados.
+- O proxy HTTP básico encaminha HTTP, cabeçalhos e Range. O `HlsRelayProxy` adicional reescreve playlists HLS, variantes, segmentos e URIs de chave para endpoints locais protegidos por token; encaminha Range e cabeçalhos configurados, e limita o acesso upstream a hosts explicitamente autorizados.
+- A lista de mídia prepara automaticamente URLs HLS detectadas pelo relay local ao enviar para Google Cast ou DLNA. O relay anuncia o IPv4 do celular na rede local e permanece ativo enquanto a tela da lista de mídia estiver aberta. Nesta primeira integração, somente o host da playlist inicial é autorizado; URIs de outros hosts não são encaminhadas pelo relay e podem continuar inacessíveis ao receptor. Cabeçalhos/cookies do WebView ainda não são capturados nem transferidos automaticamente para o relay.
+- O relay não segue redirecionamentos upstream, não descriptografa mídia e não contorna DRM. HLS criptografado ou autenticado só funcionará quando o receptor puder obter os recursos necessários por meios autorizados e o servidor não exigir redirecionamentos/cabeçalhos não configurados. DASH ainda usa envio direto, sem relay equivalente.
 - WebView não expõe universalmente tráfego MSE/blob/DRM. YouTube e outros serviços protegidos precisam de integração oficial do serviço/receptor.
 
 ## Android
