@@ -9,6 +9,8 @@ import '../../services/media_sniffer.dart';
 import '../../services/media_manifest_capture.dart';
 import '../../services/media_bridge_diagnostics.dart';
 import '../../services/media_bridge_capture_store.dart';
+import '../../services/media_bridge_remuxer.dart';
+import '../../services/media_bridge_http_server.dart';
 import '../../services/browser_navigation_policy.dart';
 import '../devices/devices_screen.dart';
 import '../../services/drivers/google_cast_sender_adapter.dart';
@@ -31,6 +33,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final Map<int, MediaBridgeBufferInfo> _mseBuffers = {};
   late final Future<MediaBridgeCaptureStore> _bridgeStoreFuture;
   Future<void> _bridgeWriteQueue = Future<void>.value();
+  final _bridgeServer = MediaBridgeHttpServer();
+  bool _remuxing = false;
   bool _desktop = false;
   bool _loading = true;
   bool _canGoBack = false;
@@ -238,6 +242,29 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
     if (item != null && mounted && !_media.any((m) => m.url == item.url)) {
       setState(() => _media.add(item));
+    }
+  }
+
+  Future<void> _reconstructMseAndCast() async {
+    if (_remuxing) return;
+    setState(() => _remuxing = true);
+    try {
+      await _bridgeWriteQueue;
+      final store = await _bridgeStoreFuture;
+      final files = await store.snapshotFiles();
+      if (files.isEmpty) throw const FormatException('Nenhum fragmento MSE foi capturado. Reproduza o vídeo na página e tente novamente.');
+      final remuxed = await MediaBridgeRemuxer().remux(files);
+      final uri = await _bridgeServer.start(file: remuxed.file, contentType: 'video/mp4');
+      if (!GoogleCastSenderAdapter().isConnected) {
+        _showMessage('MP4 reconstruído (${(remuxed.bytes / 1024 / 1024).toStringAsFixed(1)} MiB). Conecte um dispositivo Google Cast e tente transmitir novamente.');
+        return;
+      }
+      await GoogleCastSenderAdapter().play(uri, title: 'WebCast Pro · mídia reconstruída', contentType: 'video/mp4');
+      _showMessage('Mídia reconstruída e enviada ao Google Cast.');
+    } catch (error) {
+      _showMessage('Não foi possível reconstruir/transmitir esta captura: $error');
+    } finally {
+      if (mounted) setState(() => _remuxing = false);
     }
   }
 
@@ -668,6 +695,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void dispose() {
     _address.dispose();
+    _bridgeServer.close();
     _bridgeWriteQueue.then((_) async {
       try {
         final store = await _bridgeStoreFuture;
@@ -720,6 +748,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
         ),
       ),
       actions: [
+        if (_mseBuffers.isNotEmpty)
+          IconButton(
+            tooltip: 'Reconstruir e transmitir mídia MSE',
+            onPressed: _remuxing ? null : _reconstructMseAndCast,
+            icon: _remuxing
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.cast_connected),
+          ),
         PopupMenuButton<String>(
           onSelected: (v) async {
             if (v == 'desktop') {

@@ -120,6 +120,21 @@ class MediaBridgeCaptureStore {
     return true;
   }
 
+  /// Flushes pending writes and returns the captured per-SourceBuffer files.
+  /// The store remains open so the page can continue playing/capturing.
+  Future<List<File>> snapshotFiles() async {
+    if (_closed) throw StateError('Captura já encerrada.');
+    for (final sink in _sinks.values) {
+      await sink.flush();
+    }
+    final files = <File>[];
+    for (final id in _trackBytes.keys) {
+      final file = File('${directory.path}/mse-buffer-$id.bin');
+      if (await file.exists() && await file.length() > 0) files.add(file);
+    }
+    return files;
+  }
+
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
