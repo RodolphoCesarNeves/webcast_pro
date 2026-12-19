@@ -47,7 +47,7 @@ class _MediaListScreenState extends State<MediaListScreen> {
         .where((address) => !address.isLoopback && !address.isLinkLocal);
     final advertisedHost = addresses.isEmpty ? null : addresses.first.address;
     if (advertisedHost == null) {
-      throw SocketException('Não foi possível identificar o IPv4 do celular na rede local.');
+      throw const SocketException('Não foi possível identificar o IPv4 do celular na rede local.');
     }
     final relay = HlsRelayProxy(allowedHosts: {source.host});
     try {
@@ -245,6 +245,7 @@ class _MediaListScreenState extends State<MediaListScreen> {
                   try { uri = await _prepareReceiverUri(item); } catch (error) {
                     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha ao preparar relay HLS: $error')));
                   }
+                  if (!context.mounted) return;
                   if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
                     _showCastStatus(context);
                   } else {
