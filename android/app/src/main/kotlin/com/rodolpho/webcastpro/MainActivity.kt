@@ -1,5 +1,6 @@
 package com.rodolpho.webcastpro
 
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -56,7 +57,7 @@ class MainActivity : FlutterActivity() {
             muxer.start(); started = true; cursors.forEach { readNext(it) }
             while (true) {
                 val cursor = cursors.filter { it.size >= 0 }.minByOrNull { it.timeUs } ?: break
-                val info = MediaMuxer.BufferInfo(); info.set(0, cursor.size, cursor.timeUs, cursor.flags)
+                val info = MediaCodec.BufferInfo(); info.set(0, cursor.size, cursor.timeUs, cursor.flags)
                 cursor.buffer.position(0); cursor.buffer.limit(cursor.size)
                 muxer.writeSampleData(cursor.muxTrack, cursor.buffer, info); samples++; readNext(cursor)
             }
