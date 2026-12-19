@@ -89,7 +89,7 @@ class HlsRelayProxy {
       if (playlist && upstreamResponse.statusCode >= 200 && upstreamResponse.statusCode < 300) {
         final bytes = await upstreamResponse.fold<List<int>>(<int>[], (b, c) => b..addAll(c));
         if (bytes.length > 2 * 1024 * 1024) {
-          response.statusCode = HttpStatus.payloadTooLarge;
+          response.statusCode = 413;
           await response.close();
           return;
         }
@@ -103,8 +103,12 @@ class HlsRelayProxy {
       await response.addStream(upstreamResponse);
       await response.close();
     } catch (_) {
-      if (!request.response.headersSent) request.response.statusCode = HttpStatus.badGateway;
-      await request.response.close();
+      try {
+        request.response.statusCode = HttpStatus.badGateway;
+        await request.response.close();
+      } catch (_) {
+        // The downstream connection may already have been closed.
+      }
     }
   }
 
