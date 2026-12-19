@@ -41,16 +41,30 @@ class MainActivity : FlutterActivity() {
             paths.forEach { path ->
                 val extractor = MediaExtractor()
                 try {
-                    extractor.setDataSource(path); var selected = false
+                    extractor.setDataSource(path)
+                    var selectedAny = false
                     for (i in 0 until extractor.trackCount) {
-                        val format = extractor.getTrackFormat(i); val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
-                        val kind = when { mime.startsWith("video/") -> "video"; mime.startsWith("audio/") -> "audio"; else -> continue }
-                        if (!kinds.add(kind)) continue
-                        val capacity = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE).coerceIn(65536, 8 * 1024 * 1024) else 2 * 1024 * 1024
-                        val muxTrack = muxer.addTrack(format); extractor.selectTrack(i)
-                        cursors.add(Cursor(extractor, muxTrack, ByteBuffer.allocateDirect(capacity))); selected = true; break
+                        val format = extractor.getTrackFormat(i)
+                        val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                        val kind = when {
+                            mime.startsWith("video/") -> "video"
+                            mime.startsWith("audio/") -> "audio"
+                            else -> continue
+                        }
+                        // A single SourceBuffer file can itself contain both audio
+                        // and video. Keep scanning its tracks instead of stopping
+                        // after the first supported track.
+                        if (kind in kinds) continue
+                        val capacity = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE))
+                            format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE).coerceIn(65536, 8 * 1024 * 1024)
+                        else 2 * 1024 * 1024
+                        val muxTrack = muxer.addTrack(format)
+                        extractor.selectTrack(i)
+                        cursors.add(Cursor(extractor, muxTrack, ByteBuffer.allocateDirect(capacity)))
+                        kinds.add(kind)
+                        selectedAny = true
                     }
-                    if (!selected) extractor.release()
+                    if (!selectedAny) extractor.release()
                 } catch (e: Exception) { extractor.release(); throw e }
             }
             require(cursors.isNotEmpty()) { "Nenhuma trilha de áudio/vídeo compatível foi encontrada." }
