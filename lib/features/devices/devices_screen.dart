@@ -87,7 +87,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
     try {
       await _dlna.connect(device);
       await _dlna.play(device, media, title: widget.mediaTitle, mimeType: widget.mediaMimeType);
-      TvConnectionStatus.connected(device: device.name, protocol: 'DLNA');
+      TvConnectionStatus.connected(device: device.name, protocol: 'DLNA', receiver: device);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('A TV ${device.name} confirmou estado de reprodução.')),
