@@ -10,6 +10,7 @@ class TvConnectionStatus {
   static final ValueNotifier<String?> activeDevice = ValueNotifier<String?>(null);
   static final ValueNotifier<String?> activeProtocol = ValueNotifier<String?>(null);
   static final ValueNotifier<CastDevice?> activeReceiver = ValueNotifier<CastDevice?>(null);
+  static final ValueNotifier<CastDevice?> selectedReceiver = ValueNotifier<CastDevice?>(null);
 
   static void connected({required String device, required String protocol, CastDevice? receiver}) {
     activeDevice.value = device;
@@ -17,9 +18,14 @@ class TvConnectionStatus {
     activeReceiver.value = receiver;
   }
 
+  static void selectReceiver(CastDevice receiver) {
+    selectedReceiver.value = receiver;
+  }
+
   static void disconnected() {
     activeDevice.value = null;
     activeProtocol.value = null;
     activeReceiver.value = null;
+    selectedReceiver.value = null;
   }
 }
