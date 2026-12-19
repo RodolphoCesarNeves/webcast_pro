@@ -47,7 +47,7 @@ class _MediaListScreenState extends State<MediaListScreen> {
         .where((address) => !address.isLoopback && !address.isLinkLocal);
     final advertisedHost = addresses.isEmpty ? null : addresses.first.address;
     if (advertisedHost == null) {
-      throw const SocketException('Não foi possível identificar o IPv4 do celular na rede local.');
+      throw SocketException('Não foi possível identificar o IPv4 do celular na rede local.');
     }
     final relay = HlsRelayProxy(allowedHosts: {source.host});
     try {
@@ -216,7 +216,7 @@ class _MediaListScreenState extends State<MediaListScreen> {
             ),
           ),
         ),
-      Expanded(child: items.isEmpty
+      Expanded(child: widget.items.isEmpty
         ? Center(child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(widget.protectedMediaDetected
