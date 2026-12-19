@@ -748,6 +748,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
         ),
       ),
       actions: [
+        if (_mseBuffers.isNotEmpty)
+          IconButton(
+            tooltip: 'Reconstruir e transmitir mídia MSE',
+            onPressed: _remuxing ? null : _reconstructMseAndCast,
+            icon: _remuxing
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.cast_connected),
+          ),
         PopupMenuButton<String>(
           onSelected: (v) async {
             if (v == 'desktop') {
