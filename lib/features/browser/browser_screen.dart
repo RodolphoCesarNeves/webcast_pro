@@ -256,11 +256,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (files.isEmpty) throw const FormatException('Nenhum fragmento MSE foi capturado. Reproduza o vídeo na página e tente novamente.');
       final remuxed = await MediaBridgeRemuxer().remux(files);
       final uri = await _bridgeServer.start(file: remuxed.file, contentType: 'video/mp4');
-      final protocol = TvConnectionStatus.activeProtocol.value?.toLowerCase();
-      if (protocol == 'dlna') {
-        final receiver = TvConnectionStatus.activeReceiver.value;
+      final receiver = TvConnectionStatus.selectedReceiver.value ??
+          (TvConnectionStatus.activeProtocol.value?.toLowerCase() == 'dlna'
+              ? TvConnectionStatus.activeReceiver.value
+              : null);
+      if (receiver != null) {
         if (receiver == null) {
-          _showMessage('A sessão DLNA está sem o dispositivo selecionado. Abra Dispositivos, selecione a TV e conecte novamente.');
+          _showMessage('Selecione primeiro uma TV DLNA na tela Dispositivos.');
           return;
         }
         final dlna = DlnaAdapter();
