@@ -122,7 +122,7 @@ class HlsRelayProxy {
       }
       return line.replaceAllMapped(RegExp(r'URI="([^"]+)"'), (match) {
         final uri = _resolveAllowed(base, match.group(1)!);
-        return uri == null ? match.group(0)! : 'URI="\${_localPath(uri)}"';
+        return uri == null ? match.group(0)! : 'URI="${_localPath(uri)}"';
       });
     }).join('\n');
   }
