@@ -58,7 +58,7 @@ void main() {
       try {
         final response = await (await client.getUrl(local)).close();
         final body = await utf8.decodeStream(response);
-        final segmentPath = RegExp(r'(?m)^(/hls/[^\r\n]+)$').firstMatch(body)!.group(1)!;
+        final segmentPath = body.split('\n').firstWhere((line) => line.startsWith('/hls/'));
         final request = await client.getUrl(local.resolve(segmentPath));
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=1-2');
         final segment = await request.close();
