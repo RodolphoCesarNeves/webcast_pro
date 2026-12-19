@@ -265,13 +265,13 @@ class _MediaListScreenState extends State<MediaListScreen> {
                 } else if (v == 'cast') {
                   Uri? uri;
                   try { uri = await _prepareReceiverUri(item); } catch (error) {
-                    if (mounted) {
+                    if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('Falha ao preparar relay HLS: $error')),
                       );
                     }
                   }
-                  if (!mounted) return;
+                  if (!context.mounted) return;
                   if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
                     _showCastStatus(context);
                   } else {
