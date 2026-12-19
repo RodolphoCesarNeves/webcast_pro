@@ -50,7 +50,7 @@ class MediaManifestParser {
   const MediaManifestParser();
 
   HlsMediaPlaylistInfo inspectHlsMediaPlaylist(String source) {
-    final lines = source.split(RegExp(r'\\r?\\n')).map((line) => line.trim()).toList();
+    final lines = source.split(RegExp(r'\r?\n')).map((line) => line.trim()).toList();
     final segments = lines.where((line) => line.isNotEmpty && !line.startsWith('#')).length;
     final target = lines.where((line) => line.startsWith('#EXT-X-TARGETDURATION:'))
         .map((line) => double.tryParse(line.substring('#EXT-X-TARGETDURATION:'.length).trim()))
